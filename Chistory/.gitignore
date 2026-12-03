@@ -1,0 +1,7 @@
+# 原始地理数据体积较大，不入库；用 README 里的命令重新下载
+scripts/geodata/
+# 构建时的临时产物
+*.pyc
+__pycache__/
+js/data.backup.js
+.previews/

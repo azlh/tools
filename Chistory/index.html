@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Chistory · 世纪图志</title>
+<meta name="description" content="一张像素化的世界史地图：109 个历史区域，43 个刻度（前 21 世纪到 21 世纪）。点一个世纪，点一片土地，看它在时间里的位置。" />
+<meta name="theme-color" content="#080b10" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23080b10'/%3E%3Cpath d='M4 6h24M4 12h18M4 18h24M4 24h12' stroke='%23c9a05a' stroke-width='1.4'/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="css/style.css?v=1" />
+</head>
+<body>
+<div class="grain" aria-hidden="true"></div>
+
+<header class="top">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true">
+      <i></i><i></i><i></i><i></i><i></i><i></i>
+    </span>
+    <span class="brand-text">
+      <strong>CHISTORY</strong>
+      <em>世纪图志 · 像素世界史</em>
+    </span>
+  </div>
+  <div class="top-meta">
+    <span><b id="mRegions">—</b> 个区域</span>
+    <span class="sep">/</span>
+    <span><b>43</b> 个世纪刻度</span>
+    <span class="sep">/</span>
+    <span class="dim">前 21 世纪 — 21 世纪</span>
+  </div>
+</header>
+
+<main class="stage">
+  <section class="map-shell" aria-label="像素世界地图">
+    <div class="map-frame">
+      <canvas id="map" aria-label="像素化的世界地图，按历史区域着色"></canvas>
+      <div class="map-grid" aria-hidden="true"></div>
+      <div class="map-corner tl" aria-hidden="true"></div>
+      <div class="map-corner tr" aria-hidden="true"></div>
+      <div class="map-corner bl" aria-hidden="true"></div>
+      <div class="map-corner br" aria-hidden="true"></div>
+
+      <div class="map-plate">
+        <span class="plate-no">图版 I</span>
+        <span class="plate-name">ORBIS TERRARUM · 像素本</span>
+      </div>
+
+      <div class="map-tools">
+        <button type="button" data-zoom="in" title="放大">+</button>
+        <button type="button" data-zoom="out" title="缩小">−</button>
+        <button type="button" data-zoom="reset" title="复位" class="wide">复位</button>
+      </div>
+
+      <div class="map-readout">
+        <span id="scaleRead">0.5° / px</span>
+      </div>
+
+      <div class="era-wash" id="eraWash" aria-hidden="true"></div>
+      <div class="tip" id="tip" role="status" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <aside class="panel">
+    <section class="card century-card">
+      <div class="card-top">
+        <span class="kicker">时间切片</span>
+        <span class="epoch" id="cEpoch">BC</span>
+      </div>
+      <h1 class="century-name" id="cName">公元前 21 世纪</h1>
+      <p class="century-range" id="cRange">前 2100 — 前 2001</p>
+      <p class="century-era" id="cEra">青铜文明</p>
+
+      <div class="card-sep"></div>
+      <div class="sub-title">本世纪纪事 <span id="cCount">0</span></div>
+      <ul class="events" id="events"></ul>
+    </section>
+
+    <section class="card region-card" id="regionCard">
+      <div class="card-top">
+        <span class="kicker">区域</span>
+        <span class="epoch" id="rGroupMark">—</span>
+      </div>
+      <h2 class="region-name" id="rName">未选择</h2>
+      <dl class="region-facts" id="rFacts"></dl>
+      <div class="card-sep"></div>
+      <div class="sub-title">该区域的纪事 <span id="rCount">0</span></div>
+      <div class="mini-axis" id="rAxis" aria-hidden="true"></div>
+      <ul class="events compact" id="rEvents"></ul>
+    </section>
+  </aside>
+</main>
+
+<section class="timeline" aria-label="历史时间轴">
+  <div class="tl-head">
+    <button type="button" class="play" id="playBtn" aria-label="播放时间轴">
+      <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 2l7 4-7 4z" /></svg>
+    </button>
+    <span class="tl-label">时间轴</span>
+    <span class="tl-hint">← → 逐世纪 · 空格播放</span>
+  </div>
+  <div class="tl-body">
+    <div class="tl-eras" id="tlEras"></div>
+    <div class="tl-axis" id="tlAxis"></div>
+  </div>
+</section>
+
+<section class="index" aria-label="区域索引">
+  <div class="index-head">
+    <h2>区域索引</h2>
+    <div class="index-tools">
+      <input type="search" id="q" placeholder="搜索区域 / 中心 / 构成" autocomplete="off" spellcheck="false" />
+      <span class="index-count" id="qCount"></span>
+    </div>
+  </div>
+  <div class="index-body" id="indexBody"></div>
+  <footer class="foot">
+    <p>底图由 Natural Earth 数据栅格化为 0.5° 像素网格；区域边界按题设的构成划定，个别空缺处就近归并。</p>
+    <p class="dim">Chistory · 一个可以用几个世纪翻完的世界史草图。</p>
+  </footer>
+</section>
+
+<script src="js/data.js"></script>
+<script src="js/chronicle.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
