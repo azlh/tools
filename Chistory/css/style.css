@@ -273,6 +273,7 @@ body {
 }
 .card.century-card { flex: 1 1 54%; }
 .card.region-card { flex: 1 1 46%; }
+.card.region-card.idle { flex: 0 1 auto; }
 .century-era { align-self: flex-start; }
 
 .card-top {

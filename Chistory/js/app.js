@@ -564,6 +564,7 @@
     var axis = document.getElementById('rAxis');
 
     if (!state.id) {
+      card.classList.add('idle');
       nameEl.textContent = '未选择';
       nameEl.classList.add('empty');
       mark.textContent = '—';
@@ -578,6 +579,7 @@
 
     var r = byId[state.id];
     var g = groupByKey[r.group] || GROUPS[0];
+    card.classList.remove('idle');
     nameEl.classList.remove('empty');
     nameEl.textContent = r.name;
     mark.textContent = g.k;
