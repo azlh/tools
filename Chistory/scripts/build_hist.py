@@ -9,7 +9,7 @@
 输出：js/hist.js
 """
 
-import io, json, os
+import io, json, os, sys
 import numpy as np
 from PIL import Image, ImageDraw
 
@@ -478,280 +478,14 @@ for _c, _d in C.items():
         elif _v[0] == "纳巴泰":
             _d[_k] = ("纳巴泰", _v[1], _v[2], ["nabatea"])
 
-# ── 1 — 20 世纪：罗马、伊斯兰、华夏、草原、欧洲列强轮番登场
-ROME = ["italy", "iberia", "gaul", "britain", "balkan", "greece",
-        "anatolia", "levant", "nile", "maghreb"]
+# ── 1 — 13 世纪：细分地块版（数据在 hist_ad.py）
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from hist_ad import EXTRA_P, EXTRA_GROUP, EXTRA_NAMES, EXTRA_ALIAS, AD_TABLES
 
-C[1] = {
-    "italy": ("罗马帝国", "罗马", "地中海为内湖，行省遍三洲", ROME),
-    "arabia": ("纳巴泰", "佩特拉", "商道王国，附于罗马"),
-    "iran": ("帕提亚", "泰西封", "与罗马争亚美尼亚", ["iran", "meso", "assyria"]),
-    "nubia": ("库施", "麦罗埃", "女王与祭司之国"),
-    "centralasia": ("贵霜", "蓝氏城", "月氏五部之一统"),
-    "indus": ("印度-斯基泰", "呾叉始罗", "塞种州长治五河"),
-    "ganges": ("摩揭陀", "华氏城", "孔雀之后，小邦林立"),
-    "deccan": ("百乘王朝", "普拉蒂什塔纳", "德干高原的婆多婆诃那"),
-    "northchina": ("东汉", "洛阳", "光武中兴，定都洛阳",
-                   ["northchina", "centralplain", "southchina", "southwest"]),
-    "mongolia": ("匈奴", "单于庭", "南北分裂，南匈奴内附"),
-    "korea": ("高句丽", "国内城", "扶余南下立国"),
-    "eastafrica": ("阿克苏姆", "阿克苏姆", "红海贸易的非洲王国"),
-    "seasia": ("扶南", "毗连", "湄公河三角洲的早期国家"),
-    "mesoamerica": ("特奥蒂瓦坎", "特奥蒂瓦坎", "金字塔之城"),
-    "andes": ("莫切", "莫切", "北秘鲁的河谷国家"),
-}
-
-C[2] = {
-    "italy": ("罗马帝国", "罗马", "图拉真极盛，东至波斯湾", ROME + ["arabia"]),
-    "iran": ("帕提亚", "泰西封", "阿尔达希尔起兵前夕", ["iran", "meso", "assyria"]),
-    "nubia": ("库施", "麦罗埃", "王陵渐小"),
-    "centralasia": ("贵霜", "布路沙布逻", "迦腻色伽，丝路与佛法", ["centralasia", "indus", "ganges"]),
-    "deccan": ("百乘王朝", "普拉蒂什塔纳", "德干高原的商路"),
-    "northchina": ("东汉", "洛阳", "党锢与黄巾", ["northchina", "centralplain", "southchina", "southwest"]),
-    "mongolia": ("匈奴", "单于庭", "北匈奴西迁"),
-    "korea": ("高句丽", "国内城", "与汉争辽东"),
-    "eastafrica": ("阿克苏姆", "阿克苏姆", "铸币与方尖碑"),
-    "seasia": ("扶南", "毗连", "海上丝路的中转"),
-    "mesoamerica": ("特奥蒂瓦坎", "特奥蒂瓦坎", "羽蛇神庙"),
-    "andes": ("莫切", "莫切", "灌溉渠与陶器"),
-}
-
-C[3] = {
-    "italy": ("罗马帝国", "罗马", "三世纪危机，边防吃紧", ROME + ["arabia"]),
-    "iran": ("萨珊王朝", "泰西封", "阿尔达希尔灭帕提亚", ["iran", "meso", "assyria"]),
-    "nubia": ("库施", "麦罗埃", "阿克苏姆压境"),
-    "centralasia": ("贵霜", "布路沙布逻", "萨珊与笈多之间", ["centralasia", "indus"]),
-    "ganges": ("摩揭陀", "华氏城", "恒河小邦"),
-    "deccan": ("百乘王朝", "普拉蒂什塔纳", "德干高原"),
-    "northchina": ("曹魏", "洛阳", "屯田与九品中正", ["northchina", "centralplain"]),
-    "southchina": ("东吴", "建业", "江东六郡"),
-    "southwest": ("蜀汉", "成都", "益州天府"),
-    "korea": ("高句丽", "国内城", "与魏争辽东"),
-    "eastafrica": ("阿克苏姆", "阿克苏姆", "红海霸权"),
-    "seasia": ("扶南", "毗连", "湄公河口的港市"),
-    "mesoamerica": ("特奥蒂瓦坎", "特奥蒂瓦坎", "美洲最大的城"),
-    "andes": ("莫切", "莫切", "太阳神庙"),
-}
-
-C[4] = {
-    "italy": ("罗马帝国", "君士坦丁堡", "迁都东地中海，基督教为国教", ROME),
-    "iran": ("萨珊王朝", "泰西封", "沙普尔二世", ["iran", "meso", "assyria"]),
-    "centralasia": ("寄多罗", "布路沙布逻", "贵霜余部"),
-    "ganges": ("笈多王朝", "华氏城", "笈多一统恒河"),
-    "deccan": ("百乘王朝", "普拉蒂什塔纳", "德干高原"),
-    "northchina": ("前秦", "长安", "苻坚一统北方", ["northchina", "centralplain"]),
-    "southchina": ("东晋", "建康", "衣冠南渡", ["southchina", "southwest"]),
-    "korea": ("高句丽", "国内城", "广开土王"),
-    "japan": ("大和朝廷", "大和", "古坟与氏姓"),
-    "eastafrica": ("阿克苏姆", "阿克苏姆", "灭库施，取尼罗河上游", ["eastafrica", "nubia"]),
-    "seasia": ("扶南", "毗连", "印度化的港市国家"),
-    "mesoamerica": ("特奥蒂瓦坎", "特奥蒂瓦坎", "鼎盛期，人口十万"),
-    "andes": ("莫切", "莫切", "河谷国家"),
-}
-
-C[5] = {
-    "italy": ("西罗马帝国", "拉文纳", "蛮族入居，帝国将尽",
-              ["italy", "gaul", "iberia", "britain", "maghreb"]),
-    "balkan": ("东罗马帝国", "君士坦丁堡", "以海为屏，法典与税制",
-               ["balkan", "greece", "anatolia", "levant", "nile"]),
-    "iran": ("萨珊王朝", "泰西封", "与东罗马百年拉锯", ["iran", "meso", "assyria"]),
-    "centralasia": ("嚈哒", "拔底延", "白匈奴，横行中亚", ["centralasia", "indus"]),
-    "ganges": ("笈多王朝", "华氏城", "印度的黄金时代"),
-    "deccan": ("伐迦陀迦", "瓦特萨古尔马", "德干的婆罗门王朝"),
-    "northchina": ("北魏", "平城", "鲜卑入主，均田制", ["northchina", "centralplain"]),
-    "southchina": ("南朝", "建康", "宋齐梁陈，佛寺遍地", ["southchina", "southwest"]),
-    "korea": ("高句丽", "平壤", "长寿王迁都平壤"),
-    "japan": ("大和朝廷", "大和", "稻作与豪族"),
-    "eastafrica": ("阿克苏姆", "阿克苏姆", "红海商路"),
-    "seasia": ("扶南", "毗连", "港市网络"),
-    "mesoamerica": ("特奥蒂瓦坎", "特奥蒂瓦坎", "羽蛇神退场"),
-    "andes": ("莫切", "莫切", "河谷灌溉"),
-}
-
-C[6] = {
-    "italy": ("伦巴第", "帕维亚", "意大利北部的新主人"),
-    "gaul": ("法兰克", "巴黎", "克洛维之后的墨洛温"),
-    "iberia": ("西哥特", "托莱多", "伊比利亚的日耳曼王国"),
-    "maghreb": ("东罗马帝国", "迦太基", "查士丁尼复国",
-                ["balkan", "greece", "anatolia", "levant", "nile", "maghreb"]),
-    "iran": ("萨珊王朝", "泰西封", "库思老一世改制", ["iran", "meso", "assyria"]),
-    "centralasia": ("突厥", "于都斤山", "土门称汗，控丝路", ["centralasia", "mongolia"]),
-    "indus": ("嚈哒", "拔底延", "白匈奴余部"),
-    "ganges": ("后笈多", "华氏城", "笈多之后的诸小邦"),
-    "deccan": ("遮娄其", "巴达米", "德干西部的新兴王朝"),
-    "northchina": ("隋", "大兴", "文帝统一南北",
-                   ["northchina", "centralplain", "southchina", "southwest"]),
-    "korea": ("高句丽", "平壤", "与隋唐鏖兵"),
-    "japan": ("大和朝廷", "飞鸟", "佛教传入，圣德太子"),
-    "eastafrica": ("阿克苏姆", "阿克苏姆", "红海商路"),
-    "seasia": ("扶南", "毗连", "真腊渐起"),
-    "mesoamerica": ("特奥蒂瓦坎", "特奥蒂瓦坎", "衰亡前夜"),
-    "andes": ("莫切", "莫切", "河谷国家"),
-}
-
-C[7] = {
-    "balkan": ("东罗马帝国", "君士坦丁堡", "希拉克略之后，退守小亚",
-               ["balkan", "greece", "anatolia"]),
-    "italy": ("伦巴第", "帕维亚", "北意大利"),
-    "gaul": ("法兰克", "巴黎", "宫相掌权"),
-    "iberia": ("西哥特", "托莱多", "伊比利亚"),
-    "iran": ("阿拉伯帝国", "麦地那", "四大哈里发，东灭萨珊",
-             ["iran", "meso", "assyria", "levant", "nile", "arabia"]),
-    "centralasia": ("突厥", "于都斤山", "西突厥控中亚", ["centralasia", "kazakh"]),
-    "indus": ("戒日王朝", "曲女城", "北印度短暂的统一"),
-    "ganges": ("戒日王朝", "曲女城", "戒日王，玄奘所见"),
-    "deccan": ("遮娄其", "巴达米", "与帕拉瓦争雄"),
-    "northchina": ("唐", "长安", "贞观之治，羁縻四夷",
-                   ["northchina", "centralplain", "southchina", "southwest"]),
-    "mongolia": ("突厥", "于都斤山", "后突厥复国"),
-    "tibet": ("吐蕃", "逻些", "松赞干布，文成公主入藏"),
-    "korea": ("新罗", "金城", "联唐灭百济高句丽，统一半岛"),
-    "japan": ("日本", "藤原京", "大化改新"),
-    "eastafrica": ("阿克苏姆", "阿克苏姆", "红海商路"),
-    "seasia": ("真腊", "伊奢那补罗", "扶南之后的湄公河国家"),
-    "mesoamerica": ("玛雅", "蒂卡尔", "古典期城邦林立"),
-    "andes": ("瓦里", "瓦里", "安第斯中部的扩张"),
-}
-
-C[8] = {
-    "balkan": ("东罗马帝国", "君士坦丁堡", "圣像破坏之争", ["balkan", "greece", "anatolia"]),
-    "italy": ("法兰克", "亚琛", "查理曼灭伦巴第", ["gaul", "central", "italy"]),
-    "iberia": ("后倭马亚", "科尔多瓦", "白衣大食渡海立国"),
-    "iran": ("阿拔斯王朝", "巴格达", "黑衣大食，智慧宫",
-             ["iran", "meso", "assyria", "levant", "nile", "arabia", "centralasia"]),
-    "indus": ("帕拉", "华氏城", "孟加拉湾的佛教王朝"),
-    "ganges": ("帕拉", "华氏城", "那烂陀寺的护法"),
-    "deccan": ("拉施特拉库塔", "埃洛拉", "德干高原"),
-    "northchina": ("唐", "长安", "开元盛世，安史之乱",
-                   ["northchina", "centralplain", "southchina", "southwest"]),
-    "mongolia": ("回鹘", "哈喇巴拉嘎斯", "草原霸主，助唐平乱"),
-    "tibet": ("吐蕃", "逻些", "赤松德赞，与唐争河西"),
-    "korea": ("新罗", "金城", "统一半岛后的贵族政治"),
-    "japan": ("日本", "平安京", "遣唐使与律令制"),
-    "eastafrica": ("阿克苏姆", "阿克苏姆", "红海商路"),
-    "seasia": ("吴哥", "诃里诃罗洛耶", "阇耶跋摩二世立国"),
-    "mesoamerica": ("玛雅", "蒂卡尔", "古典期盛期"),
-    "andes": ("瓦里", "瓦里", "安第斯中部"),
-}
-
-C[9] = {
-    "balkan": ("东罗马帝国", "君士坦丁堡", "马其顿王朝中兴", ["balkan", "greece", "anatolia"]),
-    "italy": ("法兰克", "亚琛", "加洛林帝国三分", ["gaul", "central", "italy"]),
-    "iberia": ("后倭马亚", "科尔多瓦", "哈里发国"),
-    "iran": ("阿拔斯王朝", "萨迈拉", "突厥禁卫掌权",
-             ["iran", "meso", "assyria", "levant", "nile", "arabia"]),
-    "indus": ("帕拉", "华氏城", "波罗王朝"),
-    "ganges": ("帕拉", "华氏城", "那烂陀"),
-    "deccan": ("拉施特拉库塔", "埃洛拉", "德干高原"),
-    "northchina": ("唐", "长安", "藩镇割据，黄巢之乱",
-                   ["northchina", "centralplain", "southchina", "southwest"]),
-    "mongolia": ("回鹘", "哈喇巴拉嘎斯", "汗国崩于黠戛斯"),
-    "tibet": ("吐蕃", "逻些", "朗达玛灭佛，国分"),
-    "pontic": ("基辅罗斯", "基辅", "瓦良格人南下立国", ["pontic", "kazakh"]),
-    "korea": ("新罗", "金城", "后三国渐起"),
-    "japan": ("日本", "平安京", "摄关政治"),
-    "eastafrica": ("阿克苏姆", "阿克苏姆", "红海商路"),
-    "seasia": ("吴哥", "耶输陀罗补罗", "吴哥窟的前身"),
-    "mesoamerica": ("玛雅", "奇琴伊察", "古典期崩溃，北移"),
-    "andes": ("瓦里", "瓦里", "安第斯中部"),
-}
-
-C[10] = {
-    "balkan": ("东罗马帝国", "君士坦丁堡", "巴西尔二世，灭保加利亚",
-               ["balkan", "greece", "anatolia"]),
-    "central": ("神圣罗马帝国", "罗马", "奥托一世加冕", ["central", "italy"]),
-    "gaul": ("法兰西", "巴黎", "卡佩王朝初立"),
-    "britain": ("英格兰", "温切斯特", "韦塞克斯一统"),
-    "iberia": ("科尔多瓦哈里发", "科尔多瓦", "白衣大食极盛"),
-    "iran": ("阿拔斯王朝", "巴格达", "布韦希王朝挟天子",
-             ["iran", "meso", "assyria", "arabia"]),
-    "nile": ("法蒂玛王朝", "开罗", "什叶派哈里发", ["nile", "levant", "maghreb"]),
-    "indus": ("帕拉", "华氏城", "波罗王朝"),
-    "ganges": ("帕拉", "华氏城", "那烂陀"),
-    "deccan": ("朱罗", "坦贾武尔", "南印度海权兴起", ["deccan", "ceylon"]),
-    "northchina": ("北宋", "开封", "杯酒释兵权，文治",
-                   ["northchina", "centralplain", "southchina", "southwest"]),
-    "mongolia": ("辽", "上京", "契丹据燕云", ["mongolia", "manchuria"]),
-    "pontic": ("基辅罗斯", "基辅", "受洗于拜占庭", ["pontic", "kazakh"]),
-    "korea": ("高丽", "开京", "王建一统三韩"),
-    "japan": ("日本", "平安京", "摄关与院政"),
-    "eastafrica": ("阿克苏姆", "阿克苏姆", "红海商路"),
-    "seasia": ("吴哥", "吴哥", "苏利耶跋摩一世"),
-    "mesoamerica": ("托尔特克", "图拉", "奇琴伊察的盟友"),
-    "andes": ("奇穆", "昌昌", "北海岸的河谷国家"),
-}
-
-C[11] = {
-    "balkan": ("东罗马帝国", "君士坦丁堡", "曼齐刻尔特之后，小亚失守",
-               ["balkan", "greece", "anatolia"]),
-    "central": ("神圣罗马帝国", "罗马", "萨利安王朝与教皇之争", ["central", "italy"]),
-    "gaul": ("法兰西", "巴黎", "王权渐强"),
-    "britain": ("英格兰", "伦敦", "诺曼征服"),
-    "iberia": ("科尔多瓦哈里发", "科尔多瓦", "泰法诸国将分"),
-    "iran": ("塞尔柱帝国", "伊斯法罕", "图格里勒入巴格达",
-             ["iran", "meso", "assyria", "arabia"]),
-    "nile": ("法蒂玛王朝", "开罗", "什叶派哈里发", ["nile", "levant", "maghreb"]),
-    "indus": ("伽色尼", "伽色尼", "马哈茂德十七次南征", ["indus", "centralasia"]),
-    "ganges": ("帕拉", "华氏城", "波罗王朝"),
-    "deccan": ("朱罗", "坦贾武尔", "南印度海权", ["deccan", "ceylon"]),
-    "northchina": ("北宋", "开封", "澶渊之盟，市舶与交子",
-                   ["northchina", "centralplain", "southchina", "southwest"]),
-    "mongolia": ("辽", "上京", "契丹与宋对峙", ["mongolia", "manchuria"]),
-    "pontic": ("基辅罗斯", "基辅", "雅罗斯拉夫", ["pontic", "kazakh"]),
-    "korea": ("高丽", "开京", "契丹入侵，刻大藏经"),
-    "japan": ("日本", "平安京", "院政与武士兴起"),
-    "eastafrica": ("阿克苏姆", "阿克苏姆", "红海商路"),
-    "seasia": ("吴哥", "吴哥", "苏利耶跋摩二世"),
-    "mesoamerica": ("托尔特克", "图拉", "羽蛇神传说"),
-    "andes": ("奇穆", "昌昌", "北海岸"),
-}
-
-C[12] = {
-    "balkan": ("东罗马帝国", "君士坦丁堡", "科穆宁中兴", ["balkan", "greece", "anatolia"]),
-    "central": ("神圣罗马帝国", "罗马", "霍亨斯陶芬与教皇", ["central", "italy"]),
-    "gaul": ("法兰西", "巴黎", "腓力二世拓土"),
-    "britain": ("英格兰", "伦敦", "金雀花王朝"),
-    "iberia": ("卡斯蒂利亚", "托莱多", "收复失地运动"),
-    "iran": ("花剌子模", "玉龙杰赤", "塞尔柱之后的中亚强权", ["iran", "meso", "centralasia"]),
-    "nile": ("阿尤布王朝", "开罗", "萨拉丁，抵挡十字军", ["nile", "levant"]),
-    "indus": ("古尔王朝", "伽色尼", "灭伽色尼，取北印度", ["indus"]),
-    "ganges": ("德里苏丹", "德里", "库特布丁立国"),
-    "deccan": ("朱罗", "坦贾武尔", "南印度海权", ["deccan", "ceylon"]),
-    "northchina": ("金", "中都", "女真灭辽，靖康之变", ["northchina", "centralplain"]),
-    "southchina": ("南宋", "临安", "偏安江南，海贸兴盛", ["southchina", "southwest"]),
-    "mongolia": ("蒙古", "斡难河", "成吉思汗统一诸部"),
-    "pontic": ("基辅罗斯", "基辅", "诸公国分立", ["pontic", "kazakh"]),
-    "korea": ("高丽", "开京", "武臣政变"),
-    "japan": ("日本", "镰仓", "源氏开幕"),
-    "eastafrica": ("阿克苏姆", "阿克苏姆", "红海商路"),
-    "seasia": ("吴哥", "吴哥", "阇耶跋摩七世，医院与驿道"),
-    "mesoamerica": ("玛雅", "玛雅潘", "后古典期城邦"),
-    "andes": ("印加", "库斯科", "库斯科谷地的小邦"),
-}
-
-C[13] = {
-    "balkan": ("东罗马帝国", "尼西亚", "拉丁帝国之后复国",
-               ["balkan", "greece", "anatolia"]),
-    "central": ("神圣罗马帝国", "罗马", "大空位时代", ["central", "italy"]),
-    "gaul": ("法兰西", "巴黎", "路易九世"),
-    "britain": ("英格兰", "伦敦", "大宪章之后"),
-    "iberia": ("卡斯蒂利亚", "托莱多", "收复失地"),
-    "iran": ("蒙古帝国", "哈拉和林", "旭烈兀西征，建伊儿汗国",
-             ["iran", "meso", "assyria", "centralasia", "kazakh"]),
-    "nile": ("马穆鲁克", "开罗", "挡下蒙古，驱逐十字军", ["nile", "levant"]),
-    "indus": ("德里苏丹", "德里", "奴隶王朝", ["indus", "ganges"]),
-    "deccan": ("潘地亚", "马杜赖", "南印度"),
-    "northchina": ("蒙古帝国", "大都", "忽必烈灭金亡宋",
-                   ["northchina", "centralplain", "mongolia", "manchuria", "tibet"]),
-    "southchina": ("南宋", "临安", "襄阳之后"),
-    "pontic": ("金帐汗国", "萨莱", "术赤系控草原", ["pontic"]),
-    "korea": ("高丽", "开京", "附于蒙古"),
-    "japan": ("日本", "镰仓", "抗元，御家人制"),
-    "eastafrica": ("阿克苏姆", "阿克苏姆", "红海商路"),
-    "seasia": ("吴哥", "吴哥", "衰落前夕"),
-    "mesoamerica": ("阿兹特克", "特诺奇蒂特兰", "墨西加人立国"),
-    "andes": ("印加", "库斯科", "谷地扩张"),
-}
+P.update(EXTRA_P)
+SLOT_GROUP.update(EXTRA_GROUP)
+NAME_ALIAS.update(EXTRA_ALIAS)
+C.update(AD_TABLES)
 
 C[14] = {
     "balkan": ("奥斯曼帝国", "埃迪尔内", "渡海入巴尔干", ["balkan", "anatolia"]),
@@ -1112,6 +846,7 @@ STATE_NAMES = {
     "印度",
     "英属印度",
 }
+STATE_NAMES |= EXTRA_NAMES   # 1—13 世纪新政权（见 hist_ad.py）
 BLANK = 255   # 陆地，但这一世纪还没有国家
 
 
