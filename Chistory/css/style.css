@@ -349,6 +349,8 @@ body {
   max-height: 168px;
   overflow-y: auto;
   scrollbar-width: thin;
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 14px), transparent);
+  mask-image: linear-gradient(#000 calc(100% - 14px), transparent);
 }
 .events.compact { max-height: 132px; }
 .events .ph {
@@ -439,7 +441,7 @@ body {
   margin: 0;
   border-top: 1px solid var(--line-soft);
   border-bottom: 1px solid var(--line-soft);
-  padding: 8px 0 6px;
+  padding: 8px 0 15px;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -690,7 +692,7 @@ body {
     height: auto;
     min-height: 0;
   }
-  .map-frame { height: 52vh; }
+  .map-frame { flex: none; height: auto; aspect-ratio: 2.6; min-height: 230px; }
   .panel { flex-direction: row; flex-wrap: wrap; overflow: visible; }
   .panel .card { flex: 1 1 300px; }
   .events { max-height: 200px; }
@@ -706,7 +708,7 @@ body {
   .top-meta { flex-wrap: wrap; }
   .index-head { flex-direction: column; align-items: stretch; }
   #q { width: 100%; }
-  .map-frame { height: 248px; }
+  .map-frame { height: auto; aspect-ratio: 2.6; min-height: 210px; }
   .map-plate { font-size: 9px; left: 16px; }
   .tl-body { overflow-x: auto; overflow-y: hidden; }
   .tl-eras, .tl-axis { min-width: 780px; }
