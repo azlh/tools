@@ -1,0 +1,435 @@
+# -*- coding: utf-8 -*-
+"""
+Chistory 真实时空的现代政区图
+把 Natural Earth 的国界逐国栅格化成 0.5° 网格，再按两张"国家 → 政权"表着色：
+  20 世纪（取 1960 年前后）与 21 世纪（当代）。
+输出 js/real.js，结构与 js/hist.js 的世纪表相同。
+
+用法： python scripts/build_real.py
+"""
+import json, os, math, sys
+from collections import deque
+import numpy as np
+import shapely
+from shapely.geometry import shape, box, Polygon, MultiPolygon
+from shapely import contains_xy
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+GEO = os.path.join(HERE, "geodata")
+OUT = os.path.join(HERE, "..", "js", "real.js")
+
+CELL = 0.5
+LON0, LAT0 = -180.0, 84.0
+COLS, ROWS = 720, 280
+BLANK = 255
+
+# ---------------------------------------------------------------- 几何
+def _explode(items):
+    out = []
+    for g in items:
+        if g is None or g.is_empty:
+            continue
+        if g.geom_type == "Polygon":
+            out.append(g)
+        elif g.geom_type in ("MultiPolygon", "GeometryCollection"):
+            out.extend([p for p in g.geoms if p.geom_type == "Polygon"])
+    return out
+
+
+def fix_dateline(p):
+    if p.bounds[2] - p.bounds[0] <= 300:
+        return [p]
+    rings = [p.exterior] + list(p.interiors)
+    shifted = [[(x + 360.0 if x < 0 else x, y) for x, y in r.coords] for r in rings]
+    try:
+        q = Polygon(shifted[0], shifted[1:])
+        if not q.is_valid:
+            q = shapely.make_valid(q)
+    except Exception:
+        return [p]
+    out = []
+    for part in _explode([q]):
+        east = _explode([part.intersection(box(-360, -90, 180, 90))])
+        west = _explode([part.intersection(box(180, -90, 360, 90))])
+        out.extend(east)
+        for w in west:
+            out.extend(_explode([shapely.affinity.translate(w, xoff=-360.0)]))
+    return out or [p]
+
+
+def load_by_name(path):
+    topo = json.load(open(path, encoding="utf-8"))
+    tr = topo.get("transform")
+    sx, sy = tr["scale"] if tr else (1, 1)
+    tx, ty = tr["translate"] if tr else (0, 0)
+
+    def decode_arc(arc):
+        pts, x, y = [], 0, 0
+        for dx, dy in arc:
+            x += dx
+            y += dy
+            pts.append((round(x * sx + tx, 6), round(y * sy + ty, 6)))
+        return pts
+
+    arcs = [decode_arc(a) for a in topo["arcs"]]
+
+    def stitch(ring):
+        pts = []
+        for idx in ring:
+            seg = arcs[~idx][::-1] if idx < 0 else arcs[idx]
+            pts.extend(seg[1:] if pts and pts[-1] == seg[0] else seg)
+        return pts
+
+    out = {}
+    for g in topo["objects"]["countries"]["geometries"]:
+        name = g["properties"]["name"]
+        ringsets = [g["arcs"]] if g["type"] == "Polygon" else g["arcs"]
+        polys = []
+        for ringset in ringsets:
+            rings = [stitch(r) for r in ringset]
+            rings = [r for r in rings if len(r) >= 4]
+            if not rings:
+                continue
+            try:
+                p = Polygon(rings[0], rings[1:])
+                if not p.is_valid:
+                    for q in _explode([shapely.make_valid(p)]):
+                        polys.extend(fix_dateline(q))
+                    continue
+                polys.extend(fix_dateline(p))
+            except Exception:
+                continue
+        polys = [p for p in polys
+                 if not (p.bounds[2] - p.bounds[0] > 300 and p.bounds[3] - p.bounds[1] < 12)]
+        if polys:
+            if name in out:
+                out[name] = MultiPolygon(_explode([out[name]]) + polys)
+            else:
+                out[name] = polys[0] if len(polys) == 1 else MultiPolygon(polys)
+    return out
+
+
+# ---------------------------------------------------------------- 21 世纪国名
+CN = {
+    "Afghanistan": "阿富汗", "Albania": "阿尔巴尼亚", "Algeria": "阿尔及利亚",
+    "Andorra": "安道尔", "Angola": "安哥拉", "Antigua and Barb.": "安提瓜",
+    "Argentina": "阿根廷", "Armenia": "亚美尼亚", "Australia": "澳大利亚",
+    "Austria": "奥地利", "Azerbaijan": "阿塞拜疆", "Bahamas": "巴哈马",
+    "Bahrain": "巴林", "Bangladesh": "孟加拉", "Barbados": "巴巴多斯",
+    "Belarus": "白俄罗斯", "Belgium": "比利时", "Belize": "伯利兹",
+    "Benin": "贝宁", "Bhutan": "不丹", "Bolivia": "玻利维亚",
+    "Bosnia and Herz.": "波黑", "Botswana": "博茨瓦纳", "Brazil": "巴西",
+    "Brunei": "文莱", "Bulgaria": "保加利亚", "Burkina Faso": "布基纳法索",
+    "Burundi": "布隆迪", "Cabo Verde": "佛得角", "Cambodia": "柬埔寨",
+    "Cameroon": "喀麦隆", "Canada": "加拿大", "Central African Rep.": "中非",
+    "Chad": "乍得", "Chile": "智利", "China": "中国", "Colombia": "哥伦比亚",
+    "Comoros": "科摩罗", "Congo": "刚果布", "Costa Rica": "哥斯达黎加",
+    "Croatia": "克罗地亚", "Cuba": "古巴", "Cyprus": "塞浦路斯",
+    "Czechia": "捷克", "Côte d'Ivoire": "科特迪瓦", "Dem. Rep. Congo": "刚果金",
+    "Denmark": "丹麦", "Djibouti": "吉布提", "Dominica": "多米尼克",
+    "Dominican Rep.": "多米尼加", "Ecuador": "厄瓜多尔", "Egypt": "埃及",
+    "El Salvador": "萨尔瓦多", "Eq. Guinea": "赤道几内亚", "Eritrea": "厄立特里亚",
+    "Estonia": "爱沙尼亚", "Ethiopia": "埃塞俄比亚", "Falkland Is.": "福克兰",
+    "Fiji": "斐济", "Finland": "芬兰", "France": "法国", "Gabon": "加蓬",
+    "Gambia": "冈比亚", "Georgia": "格鲁吉亚", "Germany": "德国",
+    "Ghana": "加纳", "Greece": "希腊", "Grenada": "格林纳达",
+    "Guatemala": "危地马拉", "Guinea": "几内亚", "Guinea-Bissau": "几内亚比绍",
+    "Guyana": "圭亚那", "Haiti": "海地", "Honduras": "洪都拉斯",
+    "Hungary": "匈牙利", "Iceland": "冰岛", "India": "印度",
+    "Indonesia": "印尼", "Iran": "伊朗", "Iraq": "伊拉克", "Ireland": "爱尔兰",
+    "Israel": "以色列", "Italy": "意大利", "Jamaica": "牙买加", "Japan": "日本",
+    "Jordan": "约旦", "Kazakhstan": "哈萨克斯坦", "Kenya": "肯尼亚",
+    "Kiribati": "基里巴斯", "Kosovo": "科索沃", "Kuwait": "科威特",
+    "Kyrgyzstan": "吉尔吉斯", "Laos": "老挝", "Latvia": "拉脱维亚",
+    "Lebanon": "黎巴嫩", "Lesotho": "莱索托", "Liberia": "利比里亚",
+    "Libya": "利比亚", "Liechtenstein": "列支敦士登", "Lithuania": "立陶宛",
+    "Luxembourg": "卢森堡", "Macedonia": "北马其顿", "Madagascar": "马达加斯加",
+    "Hong Kong": "中国", "Macao": "中国",
+    "Malawi": "马拉维", "Malaysia": "马来西亚", "Maldives": "马尔代夫",
+    "Mali": "马里", "Malta": "马耳他", "Marshall Is.": "马绍尔",
+    "Mauritania": "毛里塔尼亚", "Mauritius": "毛里求斯", "Mexico": "墨西哥",
+    "Micronesia": "密克罗尼西亚", "Moldova": "摩尔多瓦", "Monaco": "摩纳哥",
+    "Mongolia": "蒙古", "Montenegro": "黑山", "Morocco": "摩洛哥",
+    "Mozambique": "莫桑比克", "Myanmar": "缅甸", "N. Cyprus": "塞浦路斯",
+    "Namibia": "纳米比亚", "Nauru": "瑙鲁", "Nepal": "尼泊尔",
+    "Netherlands": "荷兰", "New Zealand": "新西兰", "Nicaragua": "尼加拉瓜",
+    "Niger": "尼日尔", "Nigeria": "尼日利亚", "North Korea": "朝鲜",
+    "Norway": "挪威", "Oman": "阿曼", "Pakistan": "巴基斯坦", "Palau": "帕劳",
+    "Palestine": "巴勒斯坦", "Panama": "巴拿马", "Papua New Guinea": "巴新",
+    "Paraguay": "巴拉圭", "Peru": "秘鲁", "Philippines": "菲律宾",
+    "Poland": "波兰", "Portugal": "葡萄牙", "Qatar": "卡塔尔",
+    "Romania": "罗马尼亚", "Russia": "俄罗斯", "Rwanda": "卢旺达",
+    "S. Sudan": "南苏丹", "Saint Lucia": "圣卢西亚", "Samoa": "萨摩亚",
+    "San Marino": "圣马力诺", "Saudi Arabia": "沙特", "Senegal": "塞内加尔",
+    "Serbia": "塞尔维亚", "Seychelles": "塞舌尔", "Siachen Glacier": "印度",
+    "Sierra Leone": "塞拉利昂", "Singapore": "新加坡", "Slovakia": "斯洛伐克",
+    "Slovenia": "斯洛文尼亚", "Solomon Is.": "所罗门", "Somalia": "索马里",
+    "Somaliland": "索马里", "South Africa": "南非", "South Korea": "韩国",
+    "Spain": "西班牙", "Sri Lanka": "斯里兰卡", "St. Kitts and Nevis": "圣基茨",
+    "St. Vin. and Gren.": "圣文森特", "Sudan": "苏丹", "Suriname": "苏里南",
+    "Sweden": "瑞典", "Switzerland": "瑞士", "Syria": "叙利亚",
+    "Taiwan": "中国", "Tajikistan": "塔吉克斯坦", "Tanzania": "坦桑尼亚",
+    "Thailand": "泰国", "Timor-Leste": "东帝汶", "Togo": "多哥",
+    "Tonga": "汤加", "Trinidad and Tobago": "特立尼达", "Tunisia": "突尼斯",
+    "Turkey": "土耳其", "Turkmenistan": "土库曼斯坦", "Uganda": "乌干达",
+    "Ukraine": "乌克兰", "United Arab Emirates": "阿联酋",
+    "United Kingdom": "英国", "United States of America": "美国",
+    "Uruguay": "乌拉圭", "Uzbekistan": "乌兹别克", "Vanuatu": "瓦努阿图",
+    "Vatican": "梵蒂冈", "Venezuela": "委内瑞拉", "Vietnam": "越南",
+    "W. Sahara": "西撒哈拉", "Yemen": "也门", "Zambia": "赞比亚",
+    "Zimbabwe": "津巴布韦", "eSwatini": "斯威士兰",
+    "São Tomé and Principe": "圣多美", "Curaçao": "荷兰", "Sint Maarten": "荷兰",
+    "Aruba": "荷兰", "Greenland": "丹麦", "Faeroe Is.": "丹麦", "Åland": "芬兰",
+    "Puerto Rico": "美国", "Guam": "美国", "U.S. Virgin Is.": "美国",
+    "N. Mariana Is.": "美国", "American Samoa": "美国",
+    "Bermuda": "英国", "Anguilla": "英国", "British Virgin Is.": "英国",
+    "Cayman Is.": "英国", "Montserrat": "英国", "Turks and Caicos Is.": "英国",
+    "Saint Helena": "英国", "Pitcairn Is.": "英国", "Guernsey": "英国",
+    "Jersey": "英国", "Isle of Man": "英国", "Br. Indian Ocean Ter.": "英国",
+    "New Caledonia": "法国", "Fr. Polynesia": "法国",
+    "Wallis and Futuna Is.": "法国", "St-Barthélemy": "法国",
+    "St-Martin": "法国", "St. Pierre and Miquelon": "法国",
+    "Cook Is.": "新西兰", "Niue": "新西兰", "Norfolk Island": "澳大利亚",
+    "Ashmore and Cartier Is.": "澳大利亚", "Indian Ocean Ter.": "澳大利亚",
+    "Heard I. and McDonald Is.": "澳大利亚", "S. Geo. and the Is.": "英国",
+    "Fr. S. Antarctic Lands": "法国", "Antarctica": None,
+}
+
+SKIP = set(k for k, v in CN.items() if v is None)
+
+# ---------------------------------------------------------------- 1960 年政权
+# 只列与当代不同名、或被殖民/被合并的地方；未列者沿用当代主权名。
+N1960 = {
+    # 苏联
+    "Russia": "苏联", "Ukraine": "苏联", "Belarus": "苏联", "Moldova": "苏联",
+    "Estonia": "苏联", "Latvia": "苏联", "Lithuania": "苏联", "Georgia": "苏联",
+    "Armenia": "苏联", "Azerbaijan": "苏联", "Kazakhstan": "苏联",
+    "Uzbekistan": "苏联", "Turkmenistan": "苏联", "Tajikistan": "苏联",
+    "Kyrgyzstan": "苏联",
+    # 欧洲
+    "Czechia": "捷克斯洛伐克", "Slovakia": "捷克斯洛伐克",
+    "Serbia": "南斯拉夫", "Croatia": "南斯拉夫", "Slovenia": "南斯拉夫",
+    "Bosnia and Herz.": "南斯拉夫", "Montenegro": "南斯拉夫",
+    "Macedonia": "南斯拉夫", "Kosovo": "南斯拉夫",
+    "Malta": "英国", "Cyprus": "塞浦路斯",
+    "Algeria": "法国",
+    # 亚洲
+    "Bangladesh": "巴基斯坦", "Sri Lanka": "锡兰", "Palestine": "约旦",
+    "United Arab Emirates": "英国", "Singapore": "英国", "Brunei": "英国",
+    "Timor-Leste": "葡萄牙", "Hong Kong": "中国", "Macao": "中国",
+    "Malaysia": "马来亚", "Kuwait": "科威特",
+    # 非洲
+    "Benin": "达荷美", "Burkina Faso": "上沃尔特", "Tanzania": "英国",
+    "Zambia": "英国", "Zimbabwe": "英国", "Malawi": "英国", "Kenya": "英国",
+    "Uganda": "英国", "Gambia": "英国", "Sierra Leone": "英国",
+    "Botswana": "英国", "Lesotho": "英国", "eSwatini": "英国",
+    "Mauritius": "英国", "Seychelles": "英国", "Nigeria": "尼日利亚",
+    "Rwanda": "比利时", "Burundi": "比利时", "Somalia": "索马里",
+    "Somaliland": "索马里", "Djibouti": "法国", "Namibia": "南非",
+    "Eritrea": "埃塞俄比亚", "S. Sudan": "苏丹", "W. Sahara": "西班牙",
+    "Eq. Guinea": "西班牙", "Cabo Verde": "葡萄牙", "Guinea-Bissau": "葡萄牙",
+    "São Tomé and Principe": "葡萄牙", "Angola": "葡萄牙",
+    "Mozambique": "葡萄牙", "Comoros": "法国",
+    # 美洲与太平洋
+    "Guyana": "英国", "Belize": "英国", "Jamaica": "英国",
+    "Trinidad and Tobago": "英国", "Barbados": "英国", "Bahamas": "英国",
+    "Falkland Is.": "英国", "Suriname": "荷兰",
+    "Papua New Guinea": "澳大利亚", "Fiji": "英国", "Solomon Is.": "英国",
+    "Vanuatu": "英法共管", "Samoa": "新西兰", "Tonga": "英国",
+    "Kiribati": "英国", "Nauru": "澳大利亚", "Micronesia": "美国",
+    "Marshall Is.": "美国", "Palau": "美国", "New Caledonia": "法国",
+    "Fr. Polynesia": "法国", "Wallis and Futuna Is.": "法国",
+    "Cook Is.": "新西兰", "Niue": "新西兰", "Norfolk Island": "澳大利亚",
+    "Pitcairn Is.": "英国", "Guernsey": "英国", "Jersey": "英国",
+    "Isle of Man": "英国",
+}
+
+NOTE1960 = {
+    "德国": "东西两德分治，柏林为界",
+    "越南": "以北纬十七度线分治",
+    "也门": "北也门与南阿拉伯并存",
+    "马来亚": "含英属北婆罗洲与新加坡",
+    "中国": "含台港澳，未统一记述",
+    "苏联": "十五个加盟共和国",
+    "阿拉伯联合共和国" : "",
+}
+
+# 标签锚点：跨洲属地会把中位数拉到殖民地
+LABEL_AT = {
+    "英国": (-2.0, 54.0), "法国": (2.3, 47.0), "葡萄牙": (-8.2, 39.6),
+    "西班牙": (-3.7, 40.0), "荷兰": (5.6, 52.2), "丹麦": (9.5, 56.0),
+    "美国": (-98.0, 39.0), "苏联": (55.0, 55.0), "澳大利亚": (134.0, -25.0),
+    "新西兰": (172.0, -42.0), "南非": (24.0, -29.0), "意大利": (12.5, 42.5),
+}
+
+
+def classify(lon, lat):
+    """只用于配色分组，粗略按大洲分。"""
+    if lon < -25:
+        return "AM"
+    if lon < 28 and lat > 36:
+        return "EU"
+    if 20 <= lon < 63 and 12 < lat < 42:
+        return "ME"
+    if -20 <= lon < 52 and lat <= 20:
+        return "AF"
+    if 60 <= lon < 92 and 5 <= lat < 37:
+        return "SA"
+    if 92 <= lon < 141 and -12 < lat < 24:
+        return "SE"
+    if lon >= 100 and lat <= -8:
+        return "SE"
+    if lon >= 40 and lat > 30:
+        return "EU"
+    return "EA"
+
+
+def main():
+    geoms = load_by_name(os.path.join(GEO, "countries-50m.json"))
+    # world-atlas 的俄罗斯整体多边形在 180° 处断得不对（会多出一条横贯北冰洋的带子），
+    # 用一级行政区拼回来，办法同 build_map.py
+    try:
+        a1 = json.load(open(os.path.join(GEO, "admin1.geojson"), encoding="utf-8"))
+        parts = []
+        for f in a1["features"]:
+            if f["properties"].get("adm0_a3") != "RUS":
+                continue
+            try:
+                g = shape(f["geometry"])
+            except Exception:
+                continue
+            for q in _explode([g]):
+                parts.extend(fix_dateline(q))
+        if parts:
+            geoms["Russia"] = MultiPolygon(parts)
+            print("俄罗斯改用一级行政区拼回，", len(parts), "块")
+    except Exception as exc:
+        print("  !! 俄罗斯拼回失败", exc, file=sys.stderr)
+    missing = [n for n in geoms if n not in CN]
+    if missing:
+        print("  !! 未命名的国家", missing, file=sys.stderr)
+
+    names = sorted(n for n in geoms if n in CN and CN[n])
+    idx = {n: i + 1 for i, n in enumerate(names)}
+    GRID = np.zeros((ROWS, COLS), dtype=np.int16)
+    lons = LON0 + (np.arange(COLS) + 0.5) * CELL
+    lats = LAT0 - (np.arange(ROWS) + 0.5) * CELL
+
+    for n in names:
+        g = geoms[n]
+        minx, miny, maxx, maxy = g.bounds
+        c0 = max(0, int((minx - LON0) / CELL)); c1 = min(COLS, int((maxx - LON0) / CELL) + 1)
+        r0 = max(0, int((LAT0 - maxy) / CELL)); r1 = min(ROWS, int((LAT0 - miny) / CELL) + 1)
+        if c1 <= c0 or r1 <= r0:
+            continue
+        sub = g.simplify(0.02)
+        X, Y = np.meshgrid(lons[c0:c1], lats[r0:r1])
+        mask = contains_xy(sub, X, Y)
+        GRID[r0:r1, c0:c1][mask] = idx[n]
+
+    print("栅格化完成，着格", int((GRID > 0).sum()))
+
+    # 南极等无主地块：算陆地，但不着色
+    EXTRA = np.zeros((ROWS, COLS), dtype=bool)
+    for n in SKIP:
+        if n not in geoms:
+            continue
+        g = geoms[n]
+        minx, miny, maxx, maxy = g.bounds
+        c0 = max(0, int((minx - LON0) / CELL)); c1 = min(COLS, int((maxx - LON0) / CELL) + 1)
+        r0 = max(0, int((LAT0 - maxy) / CELL)); r1 = min(ROWS, int((LAT0 - miny) / CELL) + 1)
+        if c1 <= c0 or r1 <= r0:
+            continue
+        X, Y = np.meshgrid(lons[c0:c1], lats[r0:r1])
+        EXTRA[r0:r1, c0:c1] |= contains_xy(g.simplify(0.02), X, Y)
+
+    cell_km2 = (CELL * 111.32) ** 2 * np.cos(np.radians(lats))
+
+    def largest_block_mask(cells):
+        """取最大连通块，避免标签被海外属地拽走"""
+        s = set(cells)
+        seen = set()
+        best = []
+        for c in cells:
+            if c in seen:
+                continue
+            q = deque([c]); seen.add(c); comp = []
+            while q:
+                r, cc = q.popleft(); comp.append((r, cc))
+                for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    nb = (r + dr, cc + dc)
+                    if nb in s and nb not in seen:
+                        seen.add(nb); q.append(nb)
+            if len(comp) > len(best):
+                best = comp
+        return best
+
+    def emit_map(state_of, century):
+        states = {}
+        ys, xs = np.nonzero(GRID)
+        for r, c in zip(ys, xs):
+            cn = names[GRID[r, c] - 1]
+            st = state_of(cn)
+            if not st:
+                continue
+            states.setdefault(st, []).append((int(r), int(c)))
+        order = sorted(states, key=lambda s: -len(states[s]))
+        sid = {s: i + 1 for i, s in enumerate(order)}
+        out = np.zeros((ROWS, COLS), dtype=np.uint8)
+        for s, cells in states.items():
+            for r, c in cells:
+                out[r, c] = sid[s]
+        # 陆地未着色处标 255（南极、无主地）
+        land = np.zeros((ROWS, COLS), dtype=bool)
+        land[ys, xs] = True
+        land |= EXTRA
+        out[land & (out == 0)] = BLANK
+        regions = []
+        for s in order:
+            cells = states[s]
+            big = largest_block_mask(cells)
+            rr = int(np.median([p[0] for p in big])); cc = int(np.median([p[1] for p in big]))
+            lon = round(LON0 + (cc + 0.5) * CELL, 2)
+            lat = round(LAT0 - (rr + 0.5) * CELL, 2)
+            if s in LABEL_AT:
+                lon, lat = LABEL_AT[s]
+            km2 = float(cell_km2[[p[0] for p in cells]].sum())
+            if s == "越南" and century == 20:
+                full = "以北纬十七度线分治"
+            elif s in ("英国", "法国", "葡萄牙", "西班牙", "荷兰", "比利时") and len(cells) > 400:
+                full = "本土与殖民地"
+            elif s in ("苏联", "美国", "中国"):
+                full = NOTE1960.get(s, "独立国") if century == 20 else "独立国"
+            else:
+                full = "独立国"
+            regions.append({
+                "id": sid[s], "n": s, "g": classify(lon, lat), "s": "",
+                "f": full, "lon": lon, "lat": lat,
+                "cells": len(cells), "km2": int(round(km2, -3)),
+            })
+        rle = []
+        for row in out:
+            run, cnt, prev = [], 0, row[0]
+            for v in row:
+                if v == prev:
+                    cnt += 1
+                else:
+                    run.append("%d:%d" % (prev, cnt)); prev, cnt = v, 1
+            run.append("%d:%d" % (prev, cnt))
+            rle.append(",".join(run))
+        return {"n": len(order), "rle": ",".join(rle), "regions": regions}
+
+    m21 = emit_map(lambda n: CN.get(n), 21)
+    m20 = emit_map(lambda n: N1960.get(n) or CN.get(n), 20)
+
+    js = ("// 由 scripts/build_real.py 生成，请勿手工编辑\n"
+          "window.CReal = %s;\n" % json.dumps({"20": m20, "21": m21}, ensure_ascii=False,
+                                              separators=(",", ":")))
+    open(OUT, "w", encoding="utf-8").write(js)
+    for k, m in (("20", m20), ("21", m21)):
+        print("%s 世纪: %d 个政权, 着色 %d 格" % (k, m["n"], int((np.count_nonzero(GRID) > 0))))
+    print("写出", os.path.abspath(OUT), os.path.getsize(OUT) // 1024, "KB")
+
+
+if __name__ == "__main__":
+    main()

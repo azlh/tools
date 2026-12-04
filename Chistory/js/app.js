@@ -111,11 +111,15 @@
   function centName(c) { return c < 0 ? '公元前 ' + (-c) + ' 世纪' : c + ' 世纪'; }
   function isDiverged(c) { return MODE === 'C' && c >= C_DIVERGE; }
 
-  // 这一世纪该画哪张图：21 世纪用现代那套；C 时空 14 世纪起分岔，留空；
+  // 这一世纪该画哪张图：21 世纪在真实时空用当代政区图、在 C 时空用区域图；
+  // C 时空 14 世纪起分岔，留空；20 世纪在真实时空用 1960 年的政区图；
   // 其余世纪用 js/hist.js 的历史图，没有就是空白图版。
+  function realTable(c) { return (MODE === 'R' && window.CReal) ? window.CReal[String(c)] : null; }
+
   function mapKey() {
-    if (state.c === HAS_MAP_C) return 'modern';
+    if (state.c === HAS_MAP_C) return MODE === 'C' ? 'modern' : 'real:21';
     if (isDiverged(state.c)) return 'blank';
+    if (realTable(state.c)) return 'real:' + state.c;
     var h = window.CHist && window.CHist[String(state.c)];
     if (h) return 'hist:' + state.c;
     return 'blank';
@@ -225,19 +229,58 @@
     '奇穆': [50, 32, 46], '印加': [46, 36, 50],
     '美国': [48, 44, 56], '墨西哥': [40, 40, 44], '秘鲁': [44, 36, 48],
     '马其顿': [186, 36, 44], '马其顿王国': [186, 36, 44],
-    '罗马共和国': [212, 44, 52], '罗马帝国': [206, 52, 60]
+    '罗马共和国': [212, 44, 52], '罗马帝国': [206, 52, 60],
+    // ── 现代政区图（20、21 世纪）：主要大国另给一档，防止同组撞色
+    '英国': [222, 32, 44], '法国': [206, 26, 52], '德国': [214, 18, 34],
+    '西德': [214, 18, 34], '东德': [210, 22, 46], '意大利': [196, 40, 50],
+    '西班牙': [202, 30, 56], '葡萄牙': [188, 34, 44], '荷兰': [216, 32, 58],
+    '比利时': [226, 24, 42], '瑞士': [0, 6, 52], '奥地利': [210, 16, 46],
+    '瑞典': [204, 34, 48], '挪威': [200, 26, 38], '丹麦': [212, 30, 40],
+    '芬兰': [206, 20, 44], '波兰': [214, 34, 46], '捷克斯洛伐克': [208, 22, 40],
+    '捷克': [208, 22, 40], '斯洛伐克': [216, 20, 52], '匈牙利': [200, 24, 44],
+    '罗马尼亚': [210, 28, 42], '保加利亚': [204, 22, 46], '希腊': [196, 36, 54],
+    '南斯拉夫': [214, 26, 44], '塞尔维亚': [214, 26, 44], '克罗地亚': [202, 30, 52],
+    '阿尔巴尼亚': [200, 18, 38], '苏联': [350, 42, 30], '俄罗斯': [198, 26, 42],
+    '乌克兰': [206, 34, 50], '白俄罗斯': [212, 20, 44],
+    '美国': [46, 40, 56], '加拿大': [40, 30, 48], '墨西哥': [30, 40, 44],
+    '巴西': [66, 30, 46], '阿根廷': [48, 34, 50], '智利': [38, 32, 54],
+    '秘鲁': [44, 30, 44], '哥伦比亚': [52, 34, 48], '委内瑞拉': [58, 32, 42],
+    '古巴': [56, 34, 46],
+    '中国': [4, 66, 52], '日本': [48, 34, 48], '韩国': [40, 40, 56],
+    '朝鲜': [16, 26, 36], '蒙古': [36, 26, 44], '越南': [10, 44, 40],
+    '泰国': [320, 30, 48], '缅甸': [330, 26, 42], '柬埔寨': [336, 30, 46],
+    '老挝': [326, 24, 38], '马来西亚': [322, 34, 50], '印尼': [330, 28, 42],
+    '菲律宾': [334, 32, 50], '新加坡': [318, 40, 52], '印度': [274, 30, 48],
+    '巴基斯坦': [266, 30, 42], '孟加拉': [270, 24, 40], '斯里兰卡': [278, 28, 52],
+    '尼泊尔': [264, 26, 46], '阿富汗': [258, 22, 44], '伊朗': [104, 24, 44],
+    '伊拉克': [96, 26, 42], '沙特': [110, 30, 40], '以色列': [100, 34, 46],
+    '土耳其': [110, 30, 44], '埃及': [100, 20, 40], '叙利亚': [92, 24, 40],
+    '约旦': [104, 22, 46], '黎巴嫩': [108, 30, 50], '也门': [114, 26, 40],
+    '阿曼': [102, 28, 46], '阿联酋': [108, 24, 44], '科威特': [98, 30, 50],
+    '卡塔尔': [112, 20, 48], '巴林': [104, 26, 54],
+    '尼日利亚': [64, 18, 44], '埃塞俄比亚': [60, 20, 44], '南非': [72, 16, 46],
+    '肯尼亚': [66, 14, 38], '坦桑尼亚': [70, 12, 42], '刚果金': [68, 16, 34],
+    '刚果布': [64, 12, 40], '阿尔及利亚': [66, 14, 48], '摩洛哥': [72, 14, 38],
+    '利比亚': [68, 18, 46], '突尼斯': [62, 12, 44], '苏丹': [60, 16, 42],
+    '加纳': [58, 14, 46], '塞内加尔': [66, 12, 50], '马里': [62, 18, 38],
+    '安哥拉': [70, 16, 44], '莫桑比克': [74, 12, 40], '津巴布韦': [68, 14, 42],
+    '赞比亚': [72, 10, 38], '马达加斯加': [60, 12, 46], '索马里': [64, 16, 44],
+    '澳大利亚': [38, 30, 50], '新西兰': [42, 26, 44],
+    '英属印度': [272, 24, 40], '英法共管': [206, 26, 40]
   };
   var HIST_COLORS = {};
   function buildHistColors() {
     HIST_COLORS = {};
     var groups = {}, seen = {};
-    Object.keys(window.CHist || {}).forEach(function (c) {
-      window.CHist[c].regions.forEach(function (r) {
+    function take(rs) {
+      rs.forEach(function (r) {
         if (seen[r.n]) return;
         seen[r.n] = 1;
         (groups[r.g] = groups[r.g] || []).push(r.n);
       });
-    });
+    }
+    Object.keys(window.CHist || {}).forEach(function (c) { take(window.CHist[c].regions); });
+    Object.keys(window.CReal || {}).forEach(function (c) { take(window.CReal[c].regions); });
     Object.keys(groups).forEach(function (g) {
       var pal = (groupByKey[g] || GROUPS[0]).hsl;
       groups[g].sort();
@@ -251,6 +294,35 @@
           pal[0] + dh,
           Math.max(19, pal[1] + ds),
           Math.max(34, Math.min(58, pal[2] + dl))
+        ];
+      });
+    });
+  }
+
+  // 现代政区图有 170 多个政权，同组内要拉开明暗，否则相邻两国一个色
+  var REAL_COLORS = {};
+  function buildRealColors() {
+    REAL_COLORS = {};
+    var groups = {}, seen = {};
+    Object.keys(window.CReal || {}).forEach(function (c) {
+      window.CReal[c].regions.forEach(function (r) {
+        if (seen[r.n]) return;
+        seen[r.n] = 1;
+        (groups[r.g] = groups[r.g] || []).push(r.n);
+      });
+    });
+    Object.keys(groups).forEach(function (g) {
+      var pal = (groupByKey[g] || GROUPS[0]).hsl;
+      groups[g].sort().forEach(function (n, i) {
+        if (HIST_TINT[n]) { REAL_COLORS[n] = HIST_TINT[n]; return; }
+        var o = i + 1;
+        var dh = (((o * 137.5) % 360) / 360 - 0.5) * 15 * 3.4;
+        var ds = (((o * 97) % 100) / 100 - 0.5) * 10 * 3.4;
+        var dl = (((o * 61) % 100) / 100 - 0.5) * 26;
+        REAL_COLORS[n] = [
+          pal[0] + dh,
+          Math.max(10, Math.min(62, pal[1] + ds)),
+          Math.max(27, Math.min(60, pal[2] + dl))
         ];
       });
     });
@@ -499,9 +571,9 @@
         : '这一世纪的图尚未绘制';
     } else {
       line1 = centName(state.c) + ' · 图版未开';
-      line2 = isDiverged(state.c) || state.c >= C_DIVERGE
+      line2 = state.c >= C_DIVERGE
         ? '真实时空的这一世纪尚无图版'
-        : '已绘：前 21 — 前 8 世纪；公元 21 世纪另有 C 时空一套';
+        : '已绘：前 21 — 前 1 世纪、1 — 20 世纪';
     }
 
     ctx.save();
@@ -520,8 +592,10 @@
 
   function drawLabels(ox, oy, s) {
     var budget = [];
-    var hist = mapKey().indexOf('hist:') === 0;
-    ctx.font = (hist ? '10px ' : '11px ') + '"SFMono-Regular", Consolas, monospace';
+    var mk0 = mapKey();
+    var hist = mk0.indexOf('hist:') === 0;
+    var real = mk0.indexOf('real:') === 0;
+    ctx.font = (hist ? '10px ' : (real ? '10.5px ' : '11px ')) + '"SFMono-Regular", Consolas, monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     var cand = [];
@@ -530,9 +604,9 @@
       cand.push(r);
     });
     cand.sort(function (a, b) { return b.cells - a.cells; });
-    var minPx = mapKey().indexOf('hist:') === 0 ? 150 : 1400;
-    var DY = hist ? [-9, 0, 9, -18, 18] : [0, -9, 9];
-    var DX = hist ? [0, -14, 14] : [0];
+    var minPx = mapKey().indexOf('hist:') === 0 ? 150 : (real ? 120 : 1400);
+    var DY = (hist || real) ? [-9, 0, 9, -18, 18] : [0, -9, 9];
+    var DX = (hist || real) ? [0, -14, 14] : [0];
     for (var i = 0; i < cand.length; i++) {
       var r = cand[i];
       var isFocus = (r.id === state.id || r.id === state.hover);
@@ -817,7 +891,7 @@
       facts.innerHTML =
         '<dt>提示</dt><dd>' + (hasMap()
           ? '在地图上悬停看区域，点击选中；也可以点下面的索引或纪事。'
-          : '这一世纪没有图。按 C 切到 C 时空、跳到 21 世纪可看图，或直接点下面的索引。') + '</dd>' +
+          : '这一世纪没有图。按 C 切到 C 时空、跳到 21 世纪可看区域图，或直接点下面的索引。') + '</dd>' +
         '<dt>总数</dt><dd>' + REGIONS.length + ' 个区域 · ' + CENTURIES.length + ' 个世纪刻度</dd>';
       ul.innerHTML = '<li class="ph">选中一个区域，这里会列出它的全部纪事。</li>';
       axis.innerHTML = '';
@@ -835,13 +909,15 @@
     var mk = mapKey();
     facts.innerHTML =
       '<dt>构成</dt><dd>' + r.full + '</dd>' +
-      '<dt>中心</dt><dd>' + r.seat + '</dd>' +
+      (r.seat ? '<dt>都城</dt><dd>' + r.seat + '</dd>' : '') +
       '<dt>面积</dt><dd>' + fmtArea(r.km2) + '</dd>' +
       '<dt>洲组</dt><dd><span class="swatch" style="background:' +
       'rgb(' + COLORS[r.id].join(',') + ')"></span>' + g.label + '</dd>' +
       (mk.indexOf('hist:') === 0
         ? '<dt>图版</dt><dd>' + centName(state.c) + ' · 示意疆域</dd>'
-        : (hasMap() ? '' : '<dt>图版</dt><dd>本世纪无图；已绘：前 21 — 前 8 世纪，以及 C 时空的公元 21 世纪</dd>'));
+        : (mk.indexOf('real:') === 0
+          ? '<dt>图版</dt><dd>' + (state.c === 21 ? '当代政区' : '1960 年前后 · 政区示意') + '</dd>'
+          : (hasMap() ? '' : '<dt>图版</dt><dd>本世纪无图；已绘：前 21 — 前 1、1 — 20 世纪与当代政区</dd>')));
     document.getElementById('rCount').textContent = evs.length;
 
     axis.innerHTML = '';
@@ -888,23 +964,50 @@
 
   // ── 换图：同一个世纪可能从"现代图"跳到"历史图"，也可能什么都没有
   var currentKey = '';
-  function applyHistorical(c) {
-    var h = window.CHist[String(c)];
+  function applyTable(h, real) {
     ids = decodeRLE(h.rle);
-    REGIONS = h.regions.map(function (r, i) {
+    REGIONS = h.regions.map(function (r) {
       return {
         id: r.id, key: r.n, name: r.n, full: r.f, seat: r.s, group: r.g,
         lon: r.lon, lat: r.lat, cells: r.cells, km2: r.km2, alias: r.a || []
       };
     });
     indexRegions();
-    if (!Object.keys(HIST_COLORS).length) buildHistColors();
+    if (real) {
+      // 纪事是按现代 109 区的名字录的：把每个现代区域落到它所在的那个国家上，
+      // 这样"河北""塞北""亚平宁"这些老 key 在政区图里也能点到、能看到纪事
+      var seenKey = {};
+      REGIONS.forEach(function (r) { seenKey[r.name] = 1; });
+      MODERN.regions.forEach(function (m) {
+        var x = Math.floor((m.lon - LON0) / CELL);
+        var y = Math.floor((LAT0 - m.lat) / CELL);
+        if (x < 0 || y < 0 || x >= COLS || y >= ROWS) return;
+        var r = byId[ids[y * COLS + x]];
+        if (!r || seenKey[m.key] || seenKey[m.name]) return;
+        r.alias = r.alias || [];
+        r.alias.push(m.key);
+        if (m.name !== m.key) r.alias.push(m.name);
+        seenKey[m.key] = 1;
+      });
+      indexRegions();
+    }
+    var palette;
+    if (real) {
+      if (!Object.keys(REAL_COLORS).length) buildRealColors();
+      palette = REAL_COLORS;
+    } else {
+      if (!Object.keys(HIST_COLORS).length) buildHistColors();
+      palette = HIST_COLORS;
+    }
     COLORS = {};
     REGIONS.forEach(function (r) {
-      var c = HIST_COLORS[r.name] || [200, 18, 45];
+      var c = palette[r.name] || [200, 18, 45];
       COLORS[r.id] = hsl2rgb(c[0], c[1], c[2]);
     });
   }
+
+  function applyHistorical(c) { applyTable(window.CHist[String(c)], false); }
+  function applyReal(c) { applyTable(window.CReal[String(c)], true); }
 
   function ensureMap() {
     var key = mapKey();
@@ -915,6 +1018,8 @@
       ids = MODERN.ids; REGIONS = MODERN.regions; indexRegions(); buildColors();
     } else if (key === 'blank') {
       ids = new Uint8Array(COLS * ROWS); REGIONS = []; indexRegions(); buildColors();
+    } else if (key.indexOf('real:') === 0) {
+      applyReal(+key.slice(5));
     } else {
       applyHistorical(+key.slice(5));
     }
