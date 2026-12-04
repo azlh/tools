@@ -173,6 +173,46 @@
   }
   buildColors();
 
+  // ── 历史世纪的颜色：按政权名定色，不随同世纪邻居多少而变。
+  // 华夏一律正红—朱红一族，草原游牧用橙色，马其顿/罗马各占一档蓝。
+  var HIST_TINT = {
+    '夏': [350, 54, 38], '商': [0, 62, 44], '西周': [7, 60, 48],
+    '东周': [13, 50, 41], '秦': [356, 70, 49], '西汉': [2, 58, 57],
+    '赵': [20, 52, 47], '魏': [340, 44, 43], '楚': [350, 42, 58], '蜀': [11, 45, 52],
+    '匈奴': [32, 76, 55], '大月氏': [26, 58, 40], '卫氏朝鲜': [45, 40, 50],
+    '库施': [64, 20, 42], '库施王朝': [64, 20, 42],
+    '马其顿': [186, 36, 44], '马其顿王国': [186, 36, 44],
+    '罗马共和国': [212, 44, 52], '罗马帝国': [206, 52, 60]
+  };
+  var HIST_COLORS = {};
+  function buildHistColors() {
+    HIST_COLORS = {};
+    var groups = {}, seen = {};
+    Object.keys(window.CHist || {}).forEach(function (c) {
+      window.CHist[c].regions.forEach(function (r) {
+        if (seen[r.n]) return;
+        seen[r.n] = 1;
+        (groups[r.g] = groups[r.g] || []).push(r.n);
+      });
+    });
+    Object.keys(groups).forEach(function (g) {
+      var pal = (groupByKey[g] || GROUPS[0]).hsl;
+      groups[g].sort();
+      groups[g].forEach(function (n, i) {
+        if (HIST_TINT[n]) { HIST_COLORS[n] = HIST_TINT[n]; return; }
+        var o = i + 1, k = 2.1;
+        var dh = (((o * 137.5) % 360) / 360 - 0.5) * 26 * k;
+        var ds = (((o * 97) % 100) / 100 - 0.5) * 16 * k;
+        var dl = (((o * 61) % 100) / 100 - 0.5) * 17 * k;
+        HIST_COLORS[n] = [
+          pal[0] + dh,
+          Math.max(19, pal[1] + ds),
+          Math.max(34, Math.min(58, pal[2] + dl))
+        ];
+      });
+    });
+  }
+
   // ── 画布
   var frame = document.querySelector('.map-frame');
   var canvas = document.getElementById('map');
@@ -815,7 +855,12 @@
       };
     });
     indexRegions();
-    buildColors(2.1);
+    if (!Object.keys(HIST_COLORS).length) buildHistColors();
+    COLORS = {};
+    REGIONS.forEach(function (r) {
+      var c = HIST_COLORS[r.name] || [200, 18, 45];
+      COLORS[r.id] = hsl2rgb(c[0], c[1], c[2]);
+    });
   }
 
   function ensureMap() {
