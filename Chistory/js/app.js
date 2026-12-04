@@ -815,7 +815,7 @@
       };
     });
     indexRegions();
-    buildColors(1.75);
+    buildColors(2.1);
   }
 
   function ensureMap() {
