@@ -191,6 +191,19 @@ body {
 .map-plate .plate-no { color: var(--brass); }
 .map-plate .plate-name { opacity: 0.8; }
 
+.plate-note {
+  position: absolute;
+  top: 34px;
+  left: 26px;
+  pointer-events: none;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  color: rgba(226, 217, 198, 0.34);
+  text-shadow: 0 0 6px rgba(3, 6, 10, 0.95);
+}
+.plate-note[hidden] { display: none; }
+
 .map-tools {
   position: absolute;
   left: 22px;

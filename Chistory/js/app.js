@@ -10,6 +10,7 @@
   var EVENTS = (window.CEvents || []).map(function (e) {
     return { c: e[0], r: e[1], t: e[2] };
   });
+  var VOID = 255;   // 陆地但没有国家的那一格
 
   function decodeB64(str) {
     var s = atob(str || '');
@@ -194,7 +195,8 @@
     var x = Math.floor((lon - LON0) / CELL);
     var y = Math.floor((LAT0 - lat) / CELL);
     if (x < 0 || y < 0 || x >= COLS || y >= ROWS) return 0;
-    return ids[y * COLS + x];
+    var v = ids[y * COLS + x];
+    return v === VOID ? 0 : v;
   }
 
   // ── 底图：颜色 + 海岸线浮雕
@@ -206,6 +208,12 @@
         var i = y * COLS + x;
         var id = ids[i];
         var p = i * 4;
+        if (id === VOID) {
+          // 陆地，但这一世纪还没有国家：压暗的石板色，与海区分开
+          var m = ((x * 7 + y * 13) % 11 === 0) ? 3 : 0;
+          d[p] = 30 + m; d[p + 1] = 33 + m; d[p + 2] = 34 + m; d[p + 3] = 255;
+          continue;
+        }
         if (!id) {
           // 海：极轻的颗粒，避免大片死黑
           var n = ((x * 7 + y * 13) % 11 === 0) ? 2 : 0;
@@ -215,10 +223,10 @@
         var col = COLORS[id] || [120, 120, 120];
         var r = col[0], g = col[1], b = col[2];
         // 上缘受光、下缘背光，像一块块压出来的浮雕
-        if (y > 0 && ids[i - COLS] === 0) { r += 13; g += 12; b += 10; }
-        if (y < ROWS - 1 && ids[i + COLS] === 0) { r -= 15; g -= 14; b -= 12; }
-        if (x > 0 && ids[i - 1] === 0) { r += 6; g += 6; b += 5; }
-        if (x < COLS - 1 && ids[i + 1] === 0) { r -= 7; g -= 7; b -= 6; }
+        if (y > 0 && edgeAt(i - COLS)) { r += 13; g += 12; b += 10; }
+        if (y < ROWS - 1 && edgeAt(i + COLS)) { r -= 15; g -= 14; b -= 12; }
+        if (x > 0 && edgeAt(i - 1)) { r += 6; g += 6; b += 5; }
+        if (x < COLS - 1 && edgeAt(i + 1)) { r -= 7; g -= 7; b -= 6; }
         var dither = ((x * 31 + y * 17) % 5) - 2;
         d[p] = clamp(r + dither); d[p + 1] = clamp(g + dither); d[p + 2] = clamp(b + dither); d[p + 3] = 255;
       }
@@ -227,6 +235,12 @@
   }
 
   function clamp(v) { return v < 0 ? 0 : v > 255 ? 255 : v; }
+
+  // 海与"无国之陆地"都算边界，好让国家的轮廓浮起来
+  function edgeAt(i) {
+    var v = ids[i];
+    return v === 0 || v === VOID;
+  }
 
   // ── 区界：所有界线建成一条 Path2D，按缩放换算成 1 物理像素描边
   function buildBorders() {
@@ -494,7 +508,8 @@
     var x = Math.floor((px - view.ox) / view.s);
     var y = Math.floor((py - view.oy) / view.s);
     if (x < 0 || y < 0 || x >= COLS || y >= ROWS) return 0;
-    return ids[y * COLS + x];
+    var v = ids[y * COLS + x];
+    return v === VOID ? 0 : v;
   }
 
   var drag = null;
@@ -680,7 +695,10 @@
 
     var idx = ERAS.indexOf(era);
     wash.style.backgroundColor = WASH[idx];
-    wash.style.opacity = '0.34';
+    // 历史世纪大片留白，铜色蒙版会把石板色染成脏棕，压深一些
+    var histNow = mapKey().indexOf('hist:') === 0;
+    wash.style.opacity = histNow ? '0.14' : '0.34';
+    document.getElementById('plateNote').hidden = !histNow;
 
     document.querySelectorAll('.tick').forEach(function (t) {
       t.classList.toggle('on', Number(t.dataset.c) === c);
@@ -792,7 +810,7 @@
     ids = decodeRLE(h.rle);
     REGIONS = h.regions.map(function (r, i) {
       return {
-        id: i + 1, key: r.n, name: r.n, full: r.f, seat: r.s, group: r.g,
+        id: r.id, key: r.n, name: r.n, full: r.f, seat: r.s, group: r.g,
         lon: r.lon, lat: r.lat, cells: r.cells, km2: r.km2, alias: r.a || []
       };
     });

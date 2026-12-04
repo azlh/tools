@@ -313,38 +313,27 @@ C[-8].update({
     "ganges": ("吠陀十六国", "—", "恒河诸国并立"),
 })
 
+# 商与西周都跨"北土 + 中原"两块。合并成一块，免得同一朝在图上出现两次。
+for _c, _d in C.items():
+    if "centralplain" in _d:
+        _v = _d["northchina"]
+        _parts = list(_v[3]) if len(_v) > 3 else ["northchina"]
+        if "centralplain" not in _parts:
+            _parts.append("centralplain")
+        _d["northchina"] = (_v[0], _v[1], _v[2], _parts)
+        del _d["centralplain"]
 
-def fill_land(grid, land, passes=90):
-    """多边形没盖到的陆地（荒漠、雨林、冻原）按最近的地块补齐，
-    这样大陆轮廓是整块的，不会在中间漏出"海"。"""
-    g = grid.copy()
-    for _ in range(passes):
-        empty = (g == 0) & land
-        if not empty.any():
-            break
-        up = np.zeros_like(g); up[1:] = g[:-1]
-        dn = np.zeros_like(g); dn[:-1] = g[1:]
-        lf = np.zeros_like(g); lf[:, 1:] = g[:, :-1]
-        rt = np.zeros_like(g); rt[:, :-1] = g[:, 1:]
-        nb = np.maximum(np.maximum(up, dn), np.maximum(lf, rt))
-        g = np.where(empty & (nb > 0), nb, g)
-    return g
-
-
-def fill_islands(grid, land, passes=140):
-    """隔着海也补：格陵兰、马达加斯加这类没人认领的岛，归最近的那一片。"""
-    p = grid.copy()
-    for _ in range(passes):
-        need = (p == 0).any()
-        if not need:
-            break
-        up = np.zeros_like(p); up[1:] = p[:-1]
-        dn = np.zeros_like(p); dn[:-1] = p[1:]
-        lf = np.zeros_like(p); lf[:, 1:] = p[:, :-1]
-        rt = np.zeros_like(p); rt[:, :-1] = p[:, 1:]
-        nb = np.maximum(np.maximum(up, dn), np.maximum(lf, rt))
-        p = np.where((p == 0) & (nb > 0), nb, p)
-    return np.where(land & (grid == 0), p, grid)
+# 只给"已成国"的文明上色；部落、人群、文化一律留白。
+# 想给某个新的政权上色，把名字加进这个集合即可。
+STATE_NAMES = {
+    "古埃及", "乌尔第三王朝", "伊辛-拉尔萨", "古巴比伦", "巴比伦", "加喜特巴比伦",
+    "苏美尔城邦", "亚述", "古亚述", "中亚述", "新亚述", "埃兰", "米坦尼",
+    "赫梯", "赫梯旧王国", "赫梯诸邦", "喜克索斯", "迦南城邦", "腓尼基",
+    "米诺斯", "迈锡尼", "克里特诸邦", "希腊城邦",
+    "吠陀十六国", "弗里吉亚", "米底", "示巴", "伊特鲁里亚",
+    "库施", "哈拉帕", "夏", "商", "西周",
+}
+BLANK = 255   # 陆地，但这一世纪还没有国家
 
 
 def land_mask():
@@ -383,8 +372,11 @@ def rasterize(cent, land=None):
     grid = np.array(img)
     if land is not None:
         grid = np.where(land, grid, 0).astype(grid.dtype)
-        grid = fill_land(grid, land)
-        grid = fill_islands(grid, land)
+        # 部落、人群、文化不上色；国家没画到的陆地也停在海陆线上，不再跨界蔓延
+        void = [i for i, s in enumerate(slots, start=1) if s[1] not in STATE_NAMES]
+        if void:
+            grid = np.where(np.isin(grid, void), 0, grid)
+        grid = np.where(land & (grid == 0), BLANK, grid)
     return grid, slots
 
 
@@ -460,12 +452,15 @@ def main():
         anchor = label_points(grid, targets)
         regs = []
         for i, (slot, name, seat, desc, parts) in enumerate(slots, start=1):
+            if name not in STATE_NAMES:
+                continue                      # 无国者留白，不进索引
             ys, xs = np.nonzero(grid == i)
             if len(ys) == 0:
                 print("  !! 空地块", c, slot, name)
                 continue
             r, cc = anchor.get(i, (int(np.median(ys)), int(np.median(xs))))
             reg = {
+                "id": i,
                 "n": name, "g": SLOT_GROUP[slot], "s": seat, "f": desc,
                 "lon": round(LON0 + (cc + 0.5) * CELL, 2),
                 "lat": round(LAT0 - (r + 0.5) * CELL, 2),
@@ -477,7 +472,9 @@ def main():
                 reg["a"] = alias
             regs.append(reg)
         data[str(c)] = {"n": len(regs), "rle": rle(grid), "regions": regs}
-        print("  %3d 世纪: %2d 个文明, 已着色 %5d 格" % (c, len(regs), int((grid > 0).sum())))
+        print("  %3d 世纪: %2d 个国, 着色 %6d 格, 留白陆地 %6d 格"
+              % (c, len(regs), int(((grid > 0) & (grid != BLANK)).sum()),
+                 int((grid == BLANK).sum())))
 
     body = ["// 由 scripts/build_hist.py 生成，请勿手工编辑",
             "// 前 21 — 前 8 世纪的文明版图，每格 0.5°，rle 为 \"编号:格数\" 序列（逐行）",
