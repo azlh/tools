@@ -12,11 +12,10 @@ DATA = os.path.join(ROOT, "js", "data.js")
 README = os.path.join(ROOT, "README.md")
 
 GROUPS = [
-    ("EU", "欧洲"),
-    ("ME", "近东与北非"),
-    ("SA", "南亚与中亚"),
+    ("EU", "欧罗巴"),
+    ("ME", "天方"),
+    ("SA", "印度"),
     ("SE", "东南亚"),
-    ("OC", "大洋洲"),
     ("AM", "美洲"),
     ("AF", "非洲"),
     ("EA", "东亚"),

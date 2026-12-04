@@ -28,11 +28,10 @@
   });
 
   var GROUPS = [
-    { k: 'EU', label: '欧洲', color: '#6d90a8', hsl: [203, 27, 52] },
-    { k: 'ME', label: '近东与北非', color: '#b38f5d', hsl: [36, 32, 54] },
-    { k: 'SA', label: '南亚与中亚', color: '#94a05f', hsl: [78, 26, 48] },
+    { k: 'EU', label: '欧罗巴', color: '#6d90a8', hsl: [203, 27, 52] },
+    { k: 'ME', label: '天方', color: '#b38f5d', hsl: [36, 32, 54] },
+    { k: 'SA', label: '印度', color: '#94a05f', hsl: [78, 26, 48] },
     { k: 'SE', label: '东南亚', color: '#5f9e8c', hsl: [162, 28, 45] },
-    { k: 'OC', label: '大洋洲', color: '#8b7fae', hsl: [268, 22, 55] },
     { k: 'AM', label: '美洲', color: '#b0705f', hsl: [12, 34, 50] },
     { k: 'AF', label: '非洲', color: '#b09a55', hsl: [46, 32, 50] },
     { k: 'EA', label: '东亚', color: '#b06a7e', hsl: [340, 28, 50] }

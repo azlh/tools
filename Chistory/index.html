@@ -59,6 +59,20 @@
       <div class="era-wash" id="eraWash" aria-hidden="true"></div>
       <div class="tip" id="tip" role="status" aria-live="polite"></div>
     </div>
+
+    <section class="timeline" aria-label="历史时间轴">
+      <div class="tl-head">
+        <button type="button" class="play" id="playBtn" aria-label="播放时间轴">
+          <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 2l7 4-7 4z" /></svg>
+        </button>
+        <span class="tl-label">时间轴</span>
+        <span class="tl-hint">← → 逐世纪 · 空格播放</span>
+      </div>
+      <div class="tl-body">
+        <div class="tl-eras" id="tlEras"></div>
+        <div class="tl-axis" id="tlAxis"></div>
+      </div>
+    </section>
   </section>
 
   <aside class="panel">
@@ -90,20 +104,6 @@
     </section>
   </aside>
 </main>
-
-<section class="timeline" aria-label="历史时间轴">
-  <div class="tl-head">
-    <button type="button" class="play" id="playBtn" aria-label="播放时间轴">
-      <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 2l7 4-7 4z" /></svg>
-    </button>
-    <span class="tl-label">时间轴</span>
-    <span class="tl-hint">← → 逐世纪 · 空格播放</span>
-  </div>
-  <div class="tl-body">
-    <div class="tl-eras" id="tlEras"></div>
-    <div class="tl-axis" id="tlAxis"></div>
-  </div>
-</section>
 
 <section class="index" aria-label="区域索引">
   <div class="index-head">

@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Cinput · 平输 · 平行时空的中文输入法</title>
+<meta name="description" content="一条 1956 年通过了另一份方案的时间线里，人们用「平输」打字：j 是 zh，zi 是 j，w 是 ng，y 是 ü，ian 分声母后与零声母两读。Cinput 是一个完全跑在浏览器里的输入法实验：候选窗、省写提示、正字对照、词频学习。" />
+<meta name="theme-color" content="#0a0b11" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b0c10'/%3E%3Cpath d='M9 8h14M16 8v16M9 16h14M9 24h14' stroke='%2393a6f5' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="css/style.css?v=7" />
+</head>
+<body>
+<div class="backdrop" aria-hidden="true"></div>
+<div class="grain" aria-hidden="true"></div>
+
+<header class="topbar">
+  <a class="brand" href="./index.html" aria-label="Cinput 首页">
+    <span class="brand-text">
+      <strong>Cinput</strong>
+      <em>平行时空的中文输入法</em>
+    </span>
+  </a>
+
+  <div class="tl-static" aria-label="输入方案">
+    <span class="tl-id">C</span><span class="tl-name">平输</span>
+  </div>
+
+  <div class="topbar-right">
+    <span class="meta-chip">词库 <b id="meta-lex">—</b> 条</span>
+    <span class="meta-chip meta-chip--dim">本地运行 · 无网络请求</span>
+  </div>
+</header>
+
+<main class="stage">
+  <section class="workbench" aria-label="输入工作台">
+    <div class="bench-bar">
+      <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+      <span class="bench-file" id="bench-file">未命名.txt — 平输</span>
+      <span class="bench-state" id="bench-state">就绪</span>
+      <button class="bench-save" id="btn-save" type="button" title="把框里的文字存成 txt">保存</button>
+    </div>
+
+    <div class="editor-shell">
+      <div id="editor" class="editor" contenteditable="true" spellcheck="false"
+           autocapitalize="off" autocomplete="off" role="textbox" aria-multiline="true"
+           data-placeholder="打「双床」：xuawquaw。也可以点下面的键位。"></div>
+      <div id="cand" class="cand" hidden aria-live="polite"></div>
+    </div>
+
+    <div class="statusbar">
+      <button class="sb-btn sb-btn--lang" id="btn-lang" title="点击切换中 / 英（不占用 Shift）">中</button>
+      <span class="sb-mode" id="sb-mode">平输 · 正字</span>
+      <button class="sb-btn" id="btn-punct" title="中文标点">，。</button>
+      <span class="sb-sep" aria-hidden="true"></span>
+      <span class="sb-hint" id="sb-hint">j=zh · zi=j · w=ng · y=ü · 空格上屏</span>
+      <button class="sb-btn sb-btn--ghost" id="btn-clear" title="清空文档">清空</button>
+    </div>
+
+    <div class="keyboard" id="keyboard" aria-label="虚拟键盘"></div>
+  </section>
+
+  <aside class="sidebar">
+    <section class="card">
+      <h2 class="card-title">时空档案 <span class="card-no">1956 / 平输</span></h2>
+      <p><strong>你正在使用平输。</strong>这是另一个平行时空里通过的《平行汉字拼音方案》所对应的输入法——字母被重新分了一次工，与汉语拼音完全不通，但内部自洽，而且更短。和这个时空不一样的地方，一条条列在下面。</p>
+      <ol class="archive-list">
+        <li><code>j</code><code>q</code><code>x</code> 去做翘舌音 <code>zh</code> <code>ch</code> <code>sh</code>；它们原来的位置由 <code>zi</code> <code>ci</code> <code>si</code> 顶上（几 zi、七 ci、西 si），而空韵的 <code>z</code> <code>c</code> <code>s</code> 直接原样留用：自 z、次 c、丝 s。</li>
+        <li><code>w</code> 去做后鼻音 <code>ng</code>/ŋ：光 guaw、东 dow、永 yw；<code>y</code> 去做 <code>ü</code>：鱼 y、月 ye、元 yen、云 yn。</li>
+        <li>没有 <code>y</code>、<code>w</code> 开头的音节，零声母直接顶格：一 <code>i</code>、乌 <code>u</code>、鱼 <code>y</code>；合口零声母以 <code>u</code> 打头：哇 ua、我 uo、外 uai、玩 uan、文 un、翁 uw。</li>
+        <li>韵母按实际读音重写：<code>ao</code>→au（好 hau）、<code>iu</code>→iou（六 liou）、<code>ui</code>→uei（随 suei）；儿化一律写 <code>er</code>。</li>
+        <li><code>ian</code> 一律写 <code>ien</code>：带介音 i 的 an 实际读 en（见 zien、天 tien、先 sien、烟 ien）；只有不带介音的 <code>an</code> 才是真 an（安 an、三 san、半 ban）；ü 系一律 <code>y</code>：捐 ziyen、全 ciyen、元 yen、云 yn。</li>
+        <li>韵尾 <code>ng</code> 收成 <code>w</code>：ang aw、eng ew、ong ow、iang iaw、ing iw、iong yw、uang uaw、ueng uw。</li>
+        <li>允许省写，和拼音把 <code>uei</code> 写成 <code>ui</code> 是同一个道理：<code>ew</code>→w（等 dew→dw）、<code>en</code>→n（本 ben→bn）、<code>uei</code>→ui、<code>iou</code>→iu、<code>ziy</code>→zy。打了会提示完整正字，按 Tab 采纳。</li>
+        <li>一音一码，省写之后 1–4 键出字；同一串有两种读法时都列进候选，要硬切就用 <code>'</code>：<code>z'i</code> 是「自 + 一」，<code>z'zi</code> 是「自己」。</li>
+        <li>以平输为准：旧拼音的写法不纠正、也不特殊处理，一律按平输读——<code>si</code> 就是西，<code>zi</code> 就是几。</li>
+      </ol>
+      <p class="archive-example">shuangchuang&nbsp;→&nbsp;xuaw&nbsp;quaw&nbsp;→&nbsp;双床</p>
+      <p class="archive-quiet">这条线的人平均每分钟输入 96 个字。</p>
+    </section>
+
+    <section class="card">
+      <h2 class="card-title">输入统计</h2>
+      <div class="stats">
+        <div class="stat"><span class="stat-k">上屏字数</span><b class="stat-v" id="st-chars">0</b></div>
+        <div class="stat"><span class="stat-k">击键</span><b class="stat-v" id="st-keys">0</b></div>
+        <div class="stat"><span class="stat-k">选词</span><b class="stat-v" id="st-picks">0</b></div>
+        <div class="stat"><span class="stat-k">首选率</span><b class="stat-v" id="st-first">—</b></div>
+      </div>
+    </section>
+
+    <section class="card card--ps">
+      <h2 class="card-title">正字对照 <span class="card-no">平输 · 1956</span></h2>
+      <div class="peek">
+        <input id="peek" class="peek-input" type="text" autocomplete="off" autocapitalize="off"
+               spellcheck="false" placeholder="打汉字查平输（双床）· 打编码查拆解（xuawquaw）" />
+        <button class="peek-clear" id="peek-clear" type="button" title="清空" aria-label="清空">×</button>
+      </div>
+      <div class="decode" id="decode">
+        <span class="decode-empty">打一个编码，这里会拆开给你看。</span>
+      </div>
+      <ul class="rule-list">
+        <li><span class="rl-k"><code>j</code><code>q</code><code>x</code></span><span class="rl-v">就是 zh / ch / sh：只 j，吃 q，是 x</span></li>
+        <li><span class="rl-k"><code>zi</code><code>ci</code><code>si</code></span><span class="rl-v">就是 j / q / x：几 zi，七 ci，西 si</span></li>
+        <li><span class="rl-k"><code>z</code><code>c</code><code>s</code></span><span class="rl-v">就是 zi / ci / si：自 z，次 c，丝 s</span></li>
+        <li><span class="rl-k"><code>y</code></span><span class="rl-v">就是 ü：鱼 y，月 ye，元 yen，云 yn</span></li>
+        <li><span class="rl-k"><code>w</code></span><span class="rl-v">就是 ng：光 guaw，东 dow，永 yw</span></li>
+        <li><span class="rl-k"><code>i</code><code>u</code></span><span class="rl-v">顶替 yi / wu：一 i，乌 u</span></li>
+        <li><span class="rl-k"><code>ian</code><code>ien</code></span><span class="rl-v">ian 一律写 ien：见 zien，天 tien，烟 ien；只有不带介音的 an 才是 an（安 an、三 san）</span></li>
+        <li><span class="rl-k"><code>au</code><code>iou</code><code>uei</code></span><span class="rl-v">就是 ao / iu / ui：好 hau，六 liou，随 suei</span></li>
+        <li><span class="rl-k"><code>dw</code><code>bn</code><code>sui</code><code>zyen</code></span><span class="rl-v">省写：等 dew、本 ben、随 suei、捐 ziyen —— 打了会提示完整正字</span></li>
+        <li><span class="rl-k"><code>'</code></span><span class="rl-v">硬分隔：z'i 是「自 + 一」，不是 zi</span></li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2 class="card-title">键位速查</h2>
+      <ul class="keys-list">
+        <li><span class="keys"><kbd>空格</kbd></span><span>上屏首选</span></li>
+        <li><span class="keys"><kbd>1</kbd><i>–</i><kbd>9</kbd></span><span>择候选</span></li>
+        <li><span class="keys"><kbd>,</kbd><kbd>.</kbd></span><span>前后翻页</span></li>
+        <li><span class="keys"><kbd>Tab</kbd></span><span>采纳完整正字</span></li>
+        <li><span class="keys"><kbd>Esc</kbd></span><span>取消编码</span></li>
+        <li><span class="keys"><kbd>⌫</kbd></span><span>退格</span></li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2 class="card-title">上屏记录</h2>
+      <div class="history" id="history"><span class="history-empty">还没有上过屏。</span></div>
+    </section>
+  </aside>
+</main>
+
+<footer class="footer">
+  <span>Cinput v0.4</span>
+  <span class="footer-dot">·</span>
+  <span>词库 <b id="foot-lex">—</b> 条</span>
+  <span class="footer-dot">·</span>
+  <span>本地词频学习保存在浏览器</span>
+</footer>
+
+<script src="js/lexicon.js"></script>
+<script src="js/storage.js"></script>
+<script src="js/pingshu.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
