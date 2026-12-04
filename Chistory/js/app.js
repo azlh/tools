@@ -29,15 +29,29 @@
 
   var GROUPS = [
     { k: 'EU', label: '欧罗巴', color: '#6d90a8', hsl: [203, 27, 52] },
-    { k: 'ME', label: '天方', color: '#b38f5d', hsl: [36, 32, 54] },
-    { k: 'SA', label: '印度', color: '#94a05f', hsl: [78, 26, 48] },
-    { k: 'SE', label: '东南亚', color: '#5f9e8c', hsl: [162, 28, 45] },
-    { k: 'AM', label: '美洲', color: '#b0705f', hsl: [12, 34, 50] },
-    { k: 'AF', label: '非洲', color: '#b09a55', hsl: [46, 32, 50] },
-    { k: 'EA', label: '东亚', color: '#b06a7e', hsl: [340, 28, 50] }
+    { k: 'ME', label: '天方', color: '#7d9e63', hsl: [104, 25, 45] },
+    { k: 'SA', label: '印度', color: '#8b6fa8', hsl: [268, 26, 48] },
+    { k: 'SE', label: '东南亚', color: '#b05f88', hsl: [330, 33, 47] },
+    { k: 'AM', label: '美洲', color: '#b8994f', hsl: [46, 38, 52] },
+    { k: 'AF', label: '非洲', color: '#8e8e86', hsl: [70, 10, 46] },
+    { k: 'EA', label: '东亚', color: '#b0563f', hsl: [14, 42, 46] }
   ];
   var groupByKey = {};
   GROUPS.forEach(function (g) { groupByKey[g.k] = g; });
+
+  // 美洲分两片色相：环太平洋一侧偏橙黄，大西洋一侧偏橄榄黄绿
+  var AM_WEST = { '北美西部': 1, '墨西哥': 1, '尤卡坦': 1, '大哥伦比亚': 1, '印加': 1, '阿根廷': 1 };
+  var AM_EAST = { '巴西': 1, '圭亚那': 1, '加勒比': 1, '北美东部': 1, '地盾': 1 };
+  var TINTS = {
+    AM_WEST: { hsl: [40, 42, 53] },
+    AM_EAST: { hsl: [66, 28, 43] }
+  };
+  function tintOf(r) {
+    if (r.group !== 'AM') return null;
+    if (AM_WEST[r.key]) return TINTS.AM_WEST;
+    if (AM_EAST[r.key]) return TINTS.AM_EAST;
+    return null;
+  }
 
   // ── 世纪：前 21 → 前 1，纪元之交（公元元年），1 → 21，共 43 个刻度
   var CENTURIES = [];
@@ -92,6 +106,8 @@
   var ord = {};
   REGIONS.forEach(function (r) {
     var g = groupByKey[r.group] || GROUPS[0];
+    var t = tintOf(r);
+    var pal = t ? t.hsl : g.hsl;
     ord[r.group] = (ord[r.group] || 0) + 1;
     var o = ord[r.group];
     // 同组内用黄金角散开，相邻 id 也不会撞色，但整体仍归在这一洲的色系里
@@ -99,9 +115,9 @@
     var ds = (((o * 97) % 100) / 100 - 0.5) * 16;
     var dl = (((o * 61) % 100) / 100 - 0.5) * 17;
     COLORS[r.id] = hsl2rgb(
-      g.hsl[0] + dh,
-      Math.max(12, g.hsl[1] + ds),
-      Math.max(30, Math.min(64, g.hsl[2] + dl))
+      pal[0] + dh,
+      Math.max(12, pal[1] + ds),
+      Math.max(30, Math.min(64, pal[2] + dl))
     );
   });
 
@@ -587,7 +603,8 @@
       '<dt>构成</dt><dd>' + r.full + '</dd>' +
       '<dt>中心</dt><dd>' + r.seat + '</dd>' +
       '<dt>面积</dt><dd>' + fmtArea(r.km2) + '</dd>' +
-      '<dt>洲组</dt><dd><span class="swatch" style="background:' + g.color + '"></span>' + g.label + '</dd>';
+      '<dt>洲组</dt><dd><span class="swatch" style="background:' +
+      'rgb(' + COLORS[r.id].join(',') + ')"></span>' + g.label + '</dd>';
     document.getElementById('rCount').textContent = evs.length;
 
     axis.innerHTML = '';

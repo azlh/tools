@@ -405,7 +405,7 @@ RULES = [
     ("东南欧", ctry("ROU", "MDA", "BGR")),
     ("低地", ctry("NLD", "BEL", "LUX")),
     ("大波兰", ctry("POL")),
-    ("卡尔玛", ctry("ISL", "DNK", "NOR", "SWE", "FIN", "FRO", "GRL", "EST", "LVA", "LTU")),
+    ("卡尔玛", ctry("ISL", "DNK", "NOR", "SWE", "FIN", "FRO", "EST", "LVA", "LTU")),
     ("哈布斯", ctry("AUT", "HUN", "CZE", "SVK")),
     ("南巴尔干", ctry("GRC", "ALB", "SVN", "HRV", "BIH", "SRB", "MNE", "MKD", "XKX")),
     # —— 近东
@@ -467,6 +467,7 @@ RULES = [
         states("IDN", "Papua", "Papua Barat", "Maluku", "Maluku Utara",
                "Nusa Tenggara Timur", "Nusa Tenggara Barat")])),
     # —— 美洲
+    ("北美东部", ctry("GRL")),          # 格陵兰归东海岸
     ("北美东部", uu(ctry("USA"), ctry("BMU"),
                  states("CAN", "New Brunswick", "Nova Scotia", "Prince Edward Island"))),
     ("北美西部", uu([
@@ -481,6 +482,7 @@ RULES = [
                    "GRD", "KNA", "LCA", "VCT", "ABW", "CUW", "CYM", "TCA", "VGB", "VIR",
                    "AIA", "MSR", "GLP", "MTQ", "BLM", "MAF", "SXM", "BES")),
     ("圭亚那", ctry("VEN", "GUY", "SUR", "GUF")),
+    ("圭亚那", clip(COUNTRIES["FRA"], box_geo(-55.0, 1.9, -51.0, 6.0))),   # 法属圭亚那从高卢划入圭亚那
     ("巴西", ctry("BRA")),
     ("印加", ctry("PER", "BOL")),
     ("阿根廷", ctry("ARG", "CHL", "URY", "PRY", "FLK")),
@@ -641,6 +643,11 @@ def emit():
         r = int(np.median(ys))
         c = int(np.median(xs))
         centro[i] = [round(LON0 + (c + 0.5) * CELL, 2), round(LAT0 - (r + 0.5) * CELL, 2)]
+    # 跨大洲飞地的标签锚点：按中位数会落到飞地上，这里手工钉回主体
+    LABEL_AT = {"北美东部": (-78.0, 38.5)}   # 格陵兰并入后标签会被拉到北极圈
+    for i, (key, *_r) in enumerate(REGIONS, start=1):
+        if key in LABEL_AT:
+            centro[i] = list(LABEL_AT[key])
     regs = []
     for i, (key, name, full, seat, group) in enumerate(REGIONS, start=1):
         ys, xs = np.nonzero(GRID == i)
