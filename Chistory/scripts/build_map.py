@@ -447,8 +447,9 @@ RULES = [
     ("暹罗", ctry("THA", "LAO")),
     ("缅甸", ctry("MMR")),
     ("高棉", ctry("KHM")),
-    ("交趾", VNM_NORTH),
+    # 占城铺满整个越南，交趾必须后画才不会被吃掉（顺序写反过，交趾曾 0 格）
     ("占城", ctry("VNM")),
+    ("交趾", VNM_NORTH),
     ("兰芳", uu(ctry("MYS", "BRN"),
                states("IDN", "Kalimantan Barat", "Kalimantan Tengah", "Kalimantan Selatan",
                       "Kalimantan Timur", "Kalimantan Utara"))),

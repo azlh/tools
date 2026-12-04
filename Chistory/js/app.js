@@ -331,6 +331,56 @@
     '英属印度': [272, 24, 40], '英法共管': [206, 26, 40]
   };
   var HIST_COLORS = {};
+
+  // 同族异色：先按大区族色铺底，撞色就沿色相/明度推开，且只跟同族与钉死的色比，
+  // 免得整张图被拽出一堆怪色（印度、巴基斯坦、孟加拉、尼泊尔曾全是同一个紫）。
+  function rgbOf(c) { return hsl2rgb(c[0], c[1], c[2]); }
+  function colorGap(a, b) {
+    var A = rgbOf(a), B = rgbOf(b);
+    return Math.abs(A[0] - B[0]) + Math.abs(A[1] - B[1]) + Math.abs(A[2] - B[2]);
+  }
+  function gapTo(list, c) {
+    var m = 999;
+    for (var i = 0; i < list.length; i++) m = Math.min(m, colorGap(c, list[i]));
+    return m;
+  }
+  function familyColors(names, pal, out, used) {
+    // 先钉有明确色号的政权（华夏红、草原橙、元红……）
+    var late = [];
+    names.forEach(function (n) {
+      var tint = HIST_TINT[n];
+      if (!tint) { late.push(n); return; }
+      if (gapTo(used, tint) >= 45) { out[n] = tint; used.push(tint); return; }
+      // 撞色了也只调明度，别把"华夏红"调成一坨橄榄色
+      var fixed = null;
+      [5, -5, 10, -10, 15, -15].some(function (dl) {
+        var c = [tint[0], tint[1], Math.max(20, Math.min(66, tint[2] + dl))];
+        if (gapTo(used, c) >= 40) { fixed = c; return true; }
+        return false;
+      });
+      out[n] = fixed || tint;
+      used.push(out[n]);
+    });
+    // 其余在同族色相上下小幅游走，靠明度/饱和度拉开，不让色相跑到隔壁大区
+    late.forEach(function (n) {
+      var best = null, bestD = -1;
+      for (var k = 0; k < 72; k++) {
+        var step = Math.ceil(k / 3);
+        var dh = (k % 2 ? step : -step) * 2;          // 色相只走 ±48°
+        var ds = [0, 9, -8][k % 3];
+        var dl = ((k * 5) % 9 - 4) * 3.1;             // 明度九档
+        var c = [(pal[0] + dh + 360) % 360,
+                 Math.max(14, Math.min(64, pal[1] + ds)),
+                 Math.max(24, Math.min(60, pal[2] + dl))];
+        var d = gapTo(used, c);
+        if (d > bestD) { bestD = d; best = c; }
+        if (bestD > 60) break;
+      }
+      out[n] = best;
+      used.push(best);
+    });
+  }
+
   function buildHistColors() {
     HIST_COLORS = {};
     var groups = {}, seen = {};
@@ -345,19 +395,7 @@
     Object.keys(window.CReal || {}).forEach(function (c) { take(window.CReal[c].regions); });
     Object.keys(groups).forEach(function (g) {
       var pal = (groupByKey[g] || GROUPS[0]).hsl;
-      groups[g].sort();
-      groups[g].forEach(function (n, i) {
-        if (HIST_TINT[n]) { HIST_COLORS[n] = HIST_TINT[n]; return; }
-        var o = i + 1, k = 2.1;
-        var dh = (((o * 137.5) % 360) / 360 - 0.5) * 26 * k;
-        var ds = (((o * 97) % 100) / 100 - 0.5) * 16 * k;
-        var dl = (((o * 61) % 100) / 100 - 0.5) * 17 * k;
-        HIST_COLORS[n] = [
-          pal[0] + dh,
-          Math.max(19, pal[1] + ds),
-          Math.max(34, Math.min(58, pal[2] + dl))
-        ];
-      });
+      familyColors(groups[g].sort(), pal, HIST_COLORS, []);
     });
   }
 
@@ -375,18 +413,7 @@
     });
     Object.keys(groups).forEach(function (g) {
       var pal = (groupByKey[g] || GROUPS[0]).hsl;
-      groups[g].sort().forEach(function (n, i) {
-        if (HIST_TINT[n]) { REAL_COLORS[n] = HIST_TINT[n]; return; }
-        var o = i + 1;
-        var dh = (((o * 137.5) % 360) / 360 - 0.5) * 15 * 3.4;
-        var ds = (((o * 97) % 100) / 100 - 0.5) * 10 * 3.4;
-        var dl = (((o * 61) % 100) / 100 - 0.5) * 26;
-        REAL_COLORS[n] = [
-          pal[0] + dh,
-          Math.max(10, Math.min(62, pal[1] + ds)),
-          Math.max(27, Math.min(60, pal[2] + dl))
-        ];
-      });
+      familyColors(groups[g].sort(), pal, REAL_COLORS, []);
     });
   }
 
