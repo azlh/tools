@@ -53,29 +53,44 @@
     return null;
   }
 
-  // ── 世纪：前 21 → 前 1，纪元之交（公元元年），1 → 21，共 43 个刻度
+  // ── 世纪：前 21 → 前 1，1 → 21，共 42 个刻度（不设公元元年那一格）
+
+  // 两条时空：R = 真实时空；C = 平行时空，以共和元年（前 841 年）为 C 0 世纪
+  // C 纪元与公元的世纪差 8（公元前后）/ 7（公元后）：前 8 世纪 = C 0，1 世纪 = C 8，21 世纪 = C 28
+  var MODE = 'C';
+  var C_DIVERGE = 14;          // C 时空自第 14 世纪起与真实时空分岔，此后留空
+  var HAS_MAP_C = 21;          // 区域图只画在 C 时空的 21 世纪（即 C 28 世纪）
+
+  function cYear(c) { return c < 0 ? c + 8 : c + 7; }
+
   var CENTURIES = [];
-  for (var c = -21; c <= 21; c++) CENTURIES.push(c);
+  for (var c = -21; c <= 21; c++) if (c !== 0) CENTURIES.push(c);
 
   var ERAS = [
     { from: -21, to: -13, name: '青铜文明' },
     { from: -12, to: -6, name: '铁器与轴心' },
     { from: -5, to: -1, name: '古典' },
-    { from: 0, to: 0, name: '纪元之交' },
     { from: 1, to: 5, name: '古典晚期' },
     { from: 6, to: 10, name: '中古早期' },
     { from: 11, to: 15, name: '中古盛期' },
     { from: 16, to: 18, name: '近世' },
     { from: 19, to: 21, name: '近代以降' }
   ];
-  var WASH = ['#ffcf8a', '#ffbd82', '#f4e3c2', '#e6dcc2', '#cdd9ea', '#becde6', '#b0c4de', '#a3bedb', '#94b3d2'];
+  var WASH = ['#ffcf8a', '#ffbd82', '#f4e3c2', '#dcd6c0', '#cdd9ea', '#becde6', '#b0c4de', '#a3bedb', '#94b3d2'];
 
   function eraOf(c) {
     for (var i = 0; i < ERAS.length; i++) if (c >= ERAS[i].from && c <= ERAS[i].to) return ERAS[i];
     return ERAS[0];
   }
-  function centLabel(c) { return c < 0 ? '前' + (-c) : c === 0 ? '元' : String(c); }
-  function centName(c) { return c < 0 ? '公元前 ' + (-c) + ' 世纪' : c === 0 ? '公元元年' : c + ' 世纪'; }
+  function centLabel(c) { return c < 0 ? '前' + (-c) : String(c); }
+  function centName(c) { return c < 0 ? '公元前 ' + (-c) + ' 世纪' : c + ' 世纪'; }
+  function isDiverged(c) { return MODE === 'C' && c >= C_DIVERGE; }
+  function hasMap() { return MODE === 'C' && state.c === HAS_MAP_C; }
+  // 时间轴上的刻度文字：R 用公元纪年，C 用 C 纪元
+  function tickLabel(c) { return MODE === 'C' ? String(cYear(c)) : centLabel(c); }
+  function tickName(c) {
+    return MODE === 'C' ? 'C ' + cYear(c) + ' 世纪（' + centName(c) + '）' : centName(c);
+  }
   function centRange(c) {
     if (c < 0) {
       var end = -c * 100, start = end - 99;
@@ -136,7 +151,7 @@
   var borderPath = null;
 
   var view = { z: 1, ox: 0, oy: 0, s: 1, w: 0, h: 0, dpr: 1 };
-  var state = { c: -21, id: 0, hover: 0 };
+  var state = { c: 21, id: 0, hover: 0 };
 
   function cellAt(lon, lat) {
     var x = Math.floor((lon - LON0) / CELL);
@@ -280,6 +295,9 @@
     var s = view.s, ox = view.ox, oy = view.oy;
     ctx.clearRect(0, 0, view.w, view.h);
     ctx.imageSmoothingEnabled = false;
+
+    if (!hasMap()) { drawBlank(); return; }
+
     ctx.drawImage(base, 0, 0, COLS, ROWS, ox, oy, COLS * s, ROWS * s);
 
     if (borderPath) {
@@ -319,6 +337,49 @@
     drawLabels(ox, oy, s);
     drawMarks(ox, oy, s);
     scaleRead.textContent = (CELL * 111.32 / s).toFixed(s > 4 ? 1 : 0).replace(/^0\./, '.') + ' km / px';
+  }
+
+  // 无图的世纪：只铺海色与经纬网，中间写一行说明，免得看成加载失败
+  function drawBlank() {
+    var w = view.w, h = view.h;
+    ctx.fillStyle = '#060c12';
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.save();
+    ctx.strokeStyle = 'rgba(232,226,212,0.05)';
+    ctx.lineWidth = 1;
+    var step = Math.max(56, Math.round(w / 14));
+    for (var x = step; x < w; x += step) {
+      ctx.beginPath(); ctx.moveTo(Math.round(x) + 0.5, 0); ctx.lineTo(Math.round(x) + 0.5, h); ctx.stroke();
+    }
+    for (var y = step; y < h; y += step) {
+      ctx.beginPath(); ctx.moveTo(0, Math.round(y) + 0.5); ctx.lineTo(w, Math.round(y) + 0.5); ctx.stroke();
+    }
+    ctx.restore();
+
+    var line1, line2;
+    if (MODE === 'C') {
+      line1 = 'C ' + cYear(state.c) + ' 世纪 · 图版未开';
+      line2 = isDiverged(state.c)
+        ? 'C 时空自 14 世纪起分岔，此后的图尚未绘制'
+        : 'C 时空的图只在公元 21 世纪（C 28）绘成，其余留空';
+    } else {
+      line1 = centName(state.c) + ' · 图版未开';
+      line2 = '真实时空的图尚未绘制；这套区域划分只见于 C 时空的公元 21 世纪';
+    }
+
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(201,160,90,0.72)';
+    ctx.font = '13px "SFMono-Regular", Consolas, monospace';
+    ctx.fillText(line1, w / 2, h / 2 - 12);
+    ctx.fillStyle = 'rgba(226,217,198,0.42)';
+    ctx.font = '11.5px "SFMono-Regular", Consolas, monospace';
+    ctx.fillText(line2, w / 2, h / 2 + 12);
+    ctx.restore();
+
+    scaleRead.textContent = '—';
   }
 
   function drawLabels(ox, oy, s) {
@@ -390,6 +451,12 @@
   canvas.addEventListener('pointermove', function (e) {
     var rect = canvas.getBoundingClientRect();
     var px = e.clientX - rect.left, py = e.clientY - rect.top;
+    if (!hasMap()) {
+      if (state.hover) { state.hover = 0; requestDraw(); }
+      tip.classList.remove('on');
+      canvas.classList.remove('pointing');
+      return;
+    }
     if (drag) {
       var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
       if (Math.abs(dx) > 3 || Math.abs(dy) > 3) drag.moved = true;
@@ -424,7 +491,7 @@
     var wasDrag = drag && drag.moved;
     drag = null;
     canvas.classList.remove('dragging');
-    if (wasDrag) return;
+    if (wasDrag || !hasMap()) return;
     var rect = canvas.getBoundingClientRect();
     var id = pointToCell(e.clientX - rect.left, e.clientY - rect.top);
     select(id === state.id ? 0 : id);
@@ -476,6 +543,7 @@
   });
 
   function flyTo(r) {
+    if (!hasMap()) return;
     var targetS = Math.max(view.fit * 3.2, 3);
     view.z = Math.min(16, Math.max(1, targetS / view.fit));
     layout();
@@ -496,6 +564,7 @@
   }
 
   function eventsOfCentury(c) {
+    if (isDiverged(c)) return [];
     var src = c === 0 ? [-1, 1] : [c];
     return EVENTS.filter(function (e) { return src.indexOf(e.c) >= 0; })
       .map(function (e) {
@@ -517,10 +586,13 @@
   function renderCentury() {
     var c = state.c;
     var era = eraOf(c);
-    document.getElementById('cName').textContent = centName(c);
-    document.getElementById('cRange').textContent = centRange(c);
-    document.getElementById('cEra').textContent = era.name;
-    document.getElementById('cEpoch').textContent = c < 0 ? 'BC' : c === 0 ? 'BC / AD' : 'AD';
+    var inC = MODE === 'C';
+    document.getElementById('cName').textContent = inC ? 'C ' + cYear(c) + ' 世纪' : centName(c);
+    document.getElementById('cRange').textContent = inC
+      ? centRange(c) + ' · 即 ' + centName(c)
+      : centRange(c);
+    document.getElementById('cEra').textContent = isDiverged(c) ? era.name + ' · 分岔' : era.name;
+    document.getElementById('cEpoch').textContent = inC ? 'C' : (c < 0 ? 'BC' : 'AD');
 
     var list = eventsOfCentury(c);
     var ul = document.getElementById('events');
@@ -529,7 +601,9 @@
     if (!list.length) {
       var ph = document.createElement('li');
       ph.className = 'ph';
-      ph.textContent = '这一世纪还没有录入纪事。';
+      ph.textContent = isDiverged(c)
+        ? 'C 时空自 14 世纪起与真实时空分岔，这一世纪的内容留空。'
+        : '这一世纪还没有录入纪事。';
       ul.appendChild(ph);
     }
     list.forEach(function (ev) {
@@ -539,10 +613,10 @@
       btn.textContent = ev.region.name;
       btn.addEventListener('click', function () {
         select(ev.region.id);
-        flyTo(ev.region);
+        if (hasMap()) flyTo(ev.region);
       });
       var span = document.createElement('span');
-      span.textContent = (c === 0 ? centLabel(ev.c) + ' 世纪 · ' : '') + ev.text;
+      span.textContent = (inC ? 'C ' + cYear(ev.c) + ' 世纪 · ' : '') + ev.text;
       li.appendChild(btn);
       li.appendChild(span);
       ul.appendChild(li);
@@ -584,7 +658,9 @@
       nameEl.classList.add('empty');
       mark.textContent = '—';
       facts.innerHTML =
-        '<dt>提示</dt><dd>在地图上悬停看区域，点击选中；也可以点下面的索引或纪事。</dd>' +
+        '<dt>提示</dt><dd>' + (hasMap()
+          ? '在地图上悬停看区域，点击选中；也可以点下面的索引或纪事。'
+          : '这一世纪没有图。按 C 切到 C 时空、跳到 21 世纪可看图，或直接点下面的索引。') + '</dd>' +
         '<dt>总数</dt><dd>' + REGIONS.length + ' 个区域 · ' + CENTURIES.length + ' 个世纪刻度</dd>';
       ul.innerHTML = '<li class="ph">选中一个区域，这里会列出它的全部纪事。</li>';
       axis.innerHTML = '';
@@ -604,13 +680,14 @@
       '<dt>中心</dt><dd>' + r.seat + '</dd>' +
       '<dt>面积</dt><dd>' + fmtArea(r.km2) + '</dd>' +
       '<dt>洲组</dt><dd><span class="swatch" style="background:' +
-      'rgb(' + COLORS[r.id].join(',') + ')"></span>' + g.label + '</dd>';
+      'rgb(' + COLORS[r.id].join(',') + ')"></span>' + g.label + '</dd>' +
+      (hasMap() ? '' : '<dt>图版</dt><dd>本世纪无图，区域形状只画在 C 时空的公元 21 世纪（C 28）</dd>');
     document.getElementById('rCount').textContent = evs.length;
 
     axis.innerHTML = '';
     CENTURIES.forEach(function (cc) {
       var i = document.createElement('i');
-      i.title = centName(cc);
+      i.title = tickName(cc);
       i.dataset.c = cc;
       if (evs.some(function (e) { return e.c === cc; })) i.classList.add('has');
       if (cc === state.c) i.classList.add('now');
@@ -629,7 +706,7 @@
       var li = document.createElement('li');
       var btn = document.createElement('button');
       btn.type = 'button';
-      btn.textContent = centLabel(e.c) + '世';
+      btn.textContent = MODE === 'C' ? 'C ' + cYear(e.c) + '世' : centLabel(e.c) + '世';
       btn.addEventListener('click', function () { setCentury(e.c); });
       var span = document.createElement('span');
       span.textContent = e.t;
@@ -655,34 +732,55 @@
     axis.innerHTML = '';
     eras.innerHTML = '';
 
-    ERAS.forEach(function (e, i) {
+    ERAS.forEach(function (e) {
       var from = Math.max(0, CENTURIES.indexOf(e.from));
       var to = CENTURIES.indexOf(e.to);
       var span = document.createElement('span');
       span.style.gridColumn = (from + 1) + ' / ' + (to + 2);
-      if (to === from) {
-        span.className = 'tiny';
-        span.textContent = '元';
-        span.title = e.name;
-      } else {
-        span.textContent = e.name;
-      }
+      span.textContent = e.name;
+      if (MODE === 'C' && e.to >= C_DIVERGE) span.className = 'dim';
       eras.appendChild(span);
     });
 
     CENTURIES.forEach(function (c) {
       var b = document.createElement('button');
       b.type = 'button';
-      b.className = 'tick' + (c % 10 === 1 || c === 1 || c === -21 ? ' major' : '') + (c === 0 ? ' pivot' : '');
+      var lab = tickLabel(c);
+      b.className = 'tick' +
+        (MODE === 'C' ? (cYear(c) % 10 === 0 ? ' major' : '') : (c % 10 === 1 || c === 1 || c === -21 ? ' major' : '')) +
+        (MODE === 'C' && cYear(c) === 0 ? ' pivot' : '') +
+        (isDiverged(c) ? ' void' : '');
       b.dataset.c = c;
-      b.setAttribute('aria-label', centName(c));
-      var lab = document.createElement('span');
-      lab.className = 'lab';
-      lab.textContent = centLabel(c);
-      b.appendChild(lab);
+      b.setAttribute('aria-label', tickName(c));
+      var s = document.createElement('span');
+      s.className = 'lab';
+      s.textContent = lab;
+      b.appendChild(s);
       b.addEventListener('click', function () { setCentury(c); });
       axis.appendChild(b);
     });
+  }
+
+  function syncModeUI() {
+    var btn = document.getElementById('modeBtn');
+    btn.classList.toggle('on', MODE === 'C');
+    btn.setAttribute('aria-pressed', MODE === 'C' ? 'true' : 'false');
+    document.getElementById('tlMode').textContent = MODE === 'C'
+      ? 'C 时空 · 共和元年（前 841 年）为 0'
+      : '真实时空';
+    document.body.classList.toggle('mode-c', MODE === 'C');
+  }
+
+  function setMode(m) {
+    if (m === MODE) return;
+    MODE = m;
+    syncModeUI();
+    buildTimeline();
+    renderCentury();
+    renderRegion();
+    renderIndexState();
+    syncHash();
+    requestDraw();
   }
 
   // ── 区域索引
@@ -766,6 +864,11 @@
     }, 460);
   });
 
+  // ── 时空切换
+  document.getElementById('modeBtn').addEventListener('click', function () {
+    setMode(MODE === 'C' ? 'R' : 'C');
+  });
+
   // ── 键盘
   document.addEventListener('keydown', function (e) {
     if (e.target.tagName === 'INPUT') return;
@@ -779,6 +882,9 @@
     } else if (e.key === ' ') {
       e.preventDefault();
       document.getElementById('playBtn').click();
+    } else if (e.key === 'c' || e.key === 'C') {
+      e.preventDefault();
+      document.getElementById('modeBtn').click();
     } else if (e.key === 'Escape') {
       select(0);
     }
@@ -786,7 +892,7 @@
 
   // ── 地址栏状态
   function syncHash() {
-    var parts = ['c=' + state.c];
+    var parts = ['m=' + MODE, 'c=' + state.c];
     if (state.id && byId[state.id]) parts.push('r=' + encodeURIComponent(byId[state.id].key));
     history.replaceState(null, '', '#' + parts.join('&'));
   }
@@ -799,6 +905,7 @@
       var p = kv.split('=');
       m[p[0]] = decodeURIComponent(p[1] || '');
     });
+    if (m.m === 'R' || m.m === 'C') MODE = m.m;
     if (m.c) {
       var c = Number(m.c);
       if (CENTURIES.indexOf(c) >= 0) state.c = c;
@@ -810,9 +917,10 @@
   function boot() {
     paintBase();
     buildBorders();
+    readHash();
+    syncModeUI();
     buildTimeline();
     buildIndex();
-    readHash();
     layout();
     view.ox = (view.w - COLS * view.s) / 2;
     view.oy = (view.h - ROWS * view.s) / 2;
