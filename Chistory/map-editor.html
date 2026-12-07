@@ -143,6 +143,7 @@ const canvas=document.getElementById("map"), ctx=canvas.getContext("2d");
 const off=document.createElement("canvas"); off.width=COLS; off.height=ROWS;
 const offCtx=off.getContext("2d");
 const view={scale:2, ox:0, oy:0};
+let regionColor={};
 
 // ── 编解码 ──────────────────────────────────────────────────────────────
 function decodeB64(str){const s=atob(str||"");const a=new Uint8Array(s.length);for(let i=0;i<s.length;i++)a[i]=s.charCodeAt(i);return a;}
@@ -346,7 +347,7 @@ function defaultRGB(r){
 }
 function hexToRgb(h){return [parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];}
 function rgbToHex(a){return "#"+a.map(v=>v.toString(16).padStart(2,"0")).join("");}
-function colorOf(r){
+function regionRGB(r){
   if(overrides[r.id])return hexToRgb(overrides[r.id]);
   if(kind!=="modern"){
     const t=HIST_COLORS[r.name];
@@ -354,21 +355,22 @@ function colorOf(r){
   }
   return defaultRGB(r);
 }
+function buildRegionColors(){
+  orderCache={}; regionColor={};
+  regions.forEach(r=>{regionColor[r.id]=regionRGB(r);});
+}
+function colorOf(r){return regionColor[r.id]||regionRGB(r);}
 
 // ── 渲染 ────────────────────────────────────────────────────────────────
 function render(){
-  orderCache={};
+  buildRegionColors();
   const img=offCtx.createImageData(COLS,ROWS), d=img.data;
   for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++){
     const i=y*COLS+x,id=ids[i],p=i*4;
     if(id===VOID){const m=((x*7+y*13)%11===0)?3:0;d[p]=30+m;d[p+1]=33+m;d[p+2]=34+m;d[p+3]=255;continue;}
     if(!id){const n=((x*7+y*13)%11===0)?2:0;d[p]=7+n;d[p+1]=13+n;d[p+2]=19+n;d[p+3]=255;continue;}
-    const col=colorOf(byId[id]||{id});
-    const dith=((x*31+y*17)%5)-2;
-    d[p]=Math.max(0,Math.min(255,col[0]+dith));
-    d[p+1]=Math.max(0,Math.min(255,col[1]+dith));
-    d[p+2]=Math.max(0,Math.min(255,col[2]+dith));
-    d[p+3]=255;
+    const col=regionColor[id]||[120,120,120];
+    d[p]=col[0]; d[p+1]=col[1]; d[p+2]=col[2]; d[p+3]=255;
   }
   offCtx.putImageData(img,0,0);
   drawView();
@@ -531,6 +533,8 @@ function redo(){if(!redoStack.length)return;undoStack.push(snapshot());restore(r
 function applyCell(i,next){
   const old=ids[i];
   if(old===next)return;
+  // 海洋（0）不可被划入文明或无国陆地，仅陆地可编辑
+  if(next!==0&&old===0)return;
   if(old>0&&old!==VOID&&byId[old])byId[old].cells--;
   if(next>0&&next!==VOID&&byId[next])byId[next].cells++;
   ids[i]=next;
