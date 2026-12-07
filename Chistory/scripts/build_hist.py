@@ -848,6 +848,13 @@ def main():
     print("陆地格:", int(land.sum()))
     data = {}
     for c in sorted(C):
+        if c == 19:
+            # 1850 前后断面：现代国界几何真实轮廓 + 手绘叠加，见 hist1850.py
+            import hist1850
+            data["19"] = hist1850.build(land)
+            colored = sum(r["cells"] for r in data["19"]["regions"])
+            print("  %3d 世纪: %2d 个国, 着色 %6d 格" % (c, data["19"]["n"], colored))
+            continue
         grid, slots = rasterize(C[c], land)
         holes = int((land & (grid == 0)).sum())
         if holes:
