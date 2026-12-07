@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<title>C28 地图编辑器 · Chistory</title>
+<style>
+  :root{
+    --bg:#0d151d; --panel:#15212b; --line:#263846; --text:#e8e2d2;
+    --muted:#93a3ad; --accent:#e0b46a; --input:#0c141b;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 "Segoe UI","Microsoft YaHei",sans-serif;display:flex;flex-direction:column;height:100vh}
+  header{padding:10px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  header h1{font-size:16px;margin:0}
+  header .hint{color:var(--muted);font-size:12px}
+  main{flex:1;display:flex;min-height:0}
+  aside{width:300px;border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;background:var(--panel)}
+  aside.right{border-right:none;border-left:1px solid var(--line);width:320px}
+  .search{padding:10px;border-bottom:1px solid var(--line)}
+  .search input{width:100%;background:var(--input);border:1px solid var(--line);color:var(--text);padding:7px 9px;border-radius:6px}
+  .list{flex:1;overflow-y:auto;padding:6px}
+  .chip{display:flex;align-items:center;gap:9px;padding:6px 8px;border-radius:6px;cursor:pointer}
+  .chip:hover{background:#1d2e3a}
+  .chip.on{background:#243847;outline:1px solid var(--accent)}
+  .swatch{width:16px;height:16px;border-radius:4px;flex:none;border:1px solid #0006}
+  .chip .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .chip .se{color:var(--muted);font-size:12px}
+  .stage{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;min-width:0}
+  canvas{background:#070d13;border:1px solid var(--line);image-rendering:pixelated;max-width:100%;height:auto;cursor:crosshair}
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
+  button,select{background:#1d2e3a;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:7px 11px;cursor:pointer}
+  button:hover{border-color:var(--accent)}
+  button.primary{background:var(--accent);color:#1a1206;border-color:var(--accent);font-weight:600}
+  label.tool{display:flex;align-items:center;gap:6px;color:var(--muted)}
+  .inspector{padding:14px;overflow-y:auto;flex:1}
+  .field{margin-bottom:12px}
+  .field label{display:block;color:var(--muted);font-size:12px;margin-bottom:4px}
+  .field input,.field textarea,.field select{width:100%;background:var(--input);border:1px solid var(--line);color:var(--text);padding:7px 9px;border-radius:6px}
+  .field textarea{resize:vertical;min-height:54px}
+  .color-row{display:flex;align-items:center;gap:10px}
+  .color-row input[type=color]{width:48px;height:32px;padding:2px;background:var(--input)}
+  .meta{color:var(--muted);font-size:12px;margin-top:4px}
+  .actions{display:flex;flex-direction:column;gap:8px;padding:0 14px 14px}
+  .status{padding:8px 16px;border-top:1px solid var(--line);color:var(--muted);font-size:12px}
+  .empty{color:var(--muted);padding:20px;text-align:center}
+</style>
+</head>
+<body>
+<header>
+  <h1>C28 地图编辑器</h1>
+  <span class="hint">对应 C 时空 21 世纪（C 28）现代区域图 · 数据来自 js/data.js · 离线可用，改动只存于本页，导出后才写回文件</span>
+  <span style="flex:1"></span>
+  <label class="tool"><input type="checkbox" id="toggleLabel" checked> 显示地名</label>
+</header>
+<main>
+  <aside>
+    <div class="search"><input id="q" placeholder="搜索名称 / 中心 / 描述…" /></div>
+    <div class="list" id="list"></div>
+  </aside>
+
+  <section class="stage">
+    <div class="toolbar">
+      <label class="tool">模式
+        <select id="mode">
+          <option value="inspect">点选查看</option>
+          <option value="paint">刷入所选区域</option>
+          <option value="void">刷成无国陆地</option>
+          <option value="sea">刷成海洋</option>
+        </select>
+      </label>
+      <button id="btnReset">还原原始数据</button>
+      <button id="btnImport">导入 JSON</button>
+      <input type="file" id="fileImport" accept="application/json" hidden />
+    </div>
+    <canvas id="map" width="720" height="280"></canvas>
+    <div class="meta" id="status" style="margin-top:10px"></div>
+  </section>
+
+  <aside class="right">
+    <div class="inspector" id="inspector"><div class="empty">在地图或左侧列表选择一个区域</div></div>
+    <div class="actions">
+      <button class="primary" id="btnCSV">导出 CSV（Excel 可打开）</button>
+      <button id="btnJSON">导出 JSON 备份</button>
+      <button id="btnJS">导出补丁 data.js</button>
+    </div>
+  </aside>
+</main>
+<div class="status" id="foot">未选择区域</div>
+
+<script src="js/data.js"></script>
+<script>
+const COLS = 720, ROWS = 280, LON0 = -180, LAT0 = 84, CELL = 0.5, VOID = 255;
+const GROUPS = {
+  EU:{label:"欧罗巴", hsl:[203,27,52]}, ME:{label:"天方", hsl:[104,25,45]},
+  SA:{label:"印度", hsl:[268,26,48]}, SE:{label:"东南亚", hsl:[330,33,47]},
+  AM:{label:"美洲", hsl:[46,38,52]}, AF:{label:"非洲", hsl:[70,10,46]},
+  EA:{label:"东亚", hsl:[14,42,46]}
+};
+const AM_WEST = {"北美西部":1,"墨西哥":1,"尤卡坦":1,"大哥伦比亚":1,"印加":1,"阿根廷":1};
+const AM_EAST = {"巴西":1,"圭亚那":1,"加勒比":1,"北美东部":1,"地盾":1};
+
+const baseIds = Uint8Array.from(atob(window.CData), c => c.charCodeAt(0));
+const baseRegions = JSON.parse(JSON.stringify(window.CRegions));
+
+let ids = Uint8Array.from(baseIds);
+let regions = JSON.parse(JSON.stringify(baseRegions));
+let overrides = {};          // id -> hex
+let selected = 0;
+let orderCache = {};
+
+const byId = {};
+regions.forEach(r => byId[r.id] = r);
+
+// ── 颜色（复刻 app.js buildColors 色散算法）──────────────────────────────
+function hsl2rgb(h,s,l){
+  h=((h%360)+360)%360/360; s/=100; l/=100;
+  if(s===0){const v=Math.round(l*255);return [v,v,v];}
+  const q=l<0.5?l*(1+s):l+s-l*s, p=2*l-q;
+  const hue=t=>{if(t<0)t+=1;if(t>1)t-=1;
+    if(t<1/6)return p+(q-p)*6*t; if(t<1/2)return q;
+    if(t<2/3)return p+(q-p)*(2/3-t)*6; return p;};
+  return [Math.round(hue(h+1/3)*255),Math.round(hue(h)*255),Math.round(hue(h-1/3)*255)];
+}
+function palOf(r){
+  if(r.group==="AM"){
+    if(AM_WEST[r.key]) return [40,42,53];
+    if(AM_EAST[r.key]) return [66,28,43];
+  }
+  return (GROUPS[r.group]||GROUPS.EU).hsl;
+}
+function defaultRGB(r){
+  const pal=palOf(r);
+  const o=orderCache[r.group]=(orderCache[r.group]||0)+1;
+  const dh=(((o*137.5)%360)/360-0.5)*26;
+  const ds=(((o*97)%100)/100-0.5)*16;
+  const dl=(((o*61)%100)/100-0.5)*17;
+  return hsl2rgb(pal[0]+dh, Math.max(12,pal[1]+ds), Math.max(30,Math.min(64,pal[2]+dl)));
+}
+function hexToRgb(h){
+  return [parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
+}
+function rgbToHex(a){return "#"+a.map(v=>v.toString(16).padStart(2,"0")).join("");}
+function colorOf(r){
+  if(overrides[r.id]) return hexToRgb(overrides[r.id]);
+  return defaultRGB(r);
+}
+
+// ── 渲染 ────────────────────────────────────────────────────────────────
+const canvas=document.getElementById("map"), ctx=canvas.getContext("2d");
+function render(){
+  orderCache={};
+  const img=ctx.createImageData(COLS,ROWS), d=img.data;
+  for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++){
+    const i=y*COLS+x, id=ids[i], p=i*4;
+    if(id===VOID){const m=((x*7+y*13)%11===0)?3:0;d[p]=30+m;d[p+1]=33+m;d[p+2]=34+m;d[p+3]=255;continue;}
+    if(!id){const n=((x*7+y*13)%11===0)?2:0;d[p]=7+n;d[p+1]=13+n;d[p+2]=19+n;d[p+3]=255;continue;}
+    const col=colorOf(byId[id]||{id});
+    const dith=((x*31+y*17)%5)-2;
+    d[p]=Math.max(0,Math.min(255,col[0]+dith));
+    d[p+1]=Math.max(0,Math.min(255,col[1]+dith));
+    d[p+2]=Math.max(0,Math.min(255,col[2]+dith));
+    d[p+3]=255;
+  }
+  ctx.putImageData(img,0,0);
+  if(document.getElementById("toggleLabel").checked) drawLabels();
+}
+function drawLabels(){
+  ctx.font="10px sans-serif"; ctx.textBaseline="middle";
+  regions.forEach(r=>{
+    if(!r.cells) return;
+    const x=(r.lon-LON0)/CELL, y=(LAT0-r.lat)/CELL;
+    if(x<0||x>=COLS||y<0||y>=ROWS) return;
+    ctx.fillStyle="rgba(6,9,13,0.7)";
+    ctx.fillText(r.name,x+2,y+1);
+    ctx.fillStyle="#f0ead8";
+    ctx.fillText(r.name,x+1,y);
+  });
+}
+
+// ── 列表 ───────────────────────────────────────────────────────────────
+const listEl=document.getElementById("list");
+function renderList(){
+  const q=document.getElementById("q").value.trim().toLowerCase();
+  listEl.innerHTML="";
+  regions.filter(r=>!q||(r.name+" "+r.seat+" "+r.full).toLowerCase().includes(q))
+    .sort((a,b)=>b.cells-a.cells)
+    .forEach(r=>{
+      const div=document.createElement("div");
+      div.className="chip"+(r.id===selected?" on":"");
+      const c=rgbToHex(colorOf(r));
+      div.innerHTML=`<span class="swatch" style="background:${c}"></span>
+        <span class="nm">${esc(r.name)}</span><span class="se">${esc(r.seat||"")}</span>`;
+      div.onclick=()=>select(r.id);
+      listEl.appendChild(div);
+    });
+}
+function esc(s){return String(s??"").replace(/[&<>"]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m]));}
+
+// ── 选择 / 编辑 ─────────────────────────────────────────────────────────
+const inspector=document.getElementById("inspector");
+function select(id){
+  selected=id; renderList(); renderInspector(); render();
+  const r=byId[id];
+  document.getElementById("foot").textContent=r?`已选：${r.name}（${r.group} · ${r.cells} 格）`:"未选择区域";
+}
+function renderInspector(){
+  const r=byId[selected];
+  if(!r){inspector.innerHTML='<div class="empty">在地图或左侧列表选择一个区域</div>';return;}
+  const c=rgbToHex(colorOf(r));
+  inspector.innerHTML=`
+    <div class="field"><label>名称</label><input id="fName" value="${esc(r.name)}" /></div>
+    <div class="field"><label>描述 / 全名</label><textarea id="fFull">${esc(r.full)}</textarea></div>
+    <div class="field"><label>中心（都城 / 重镇）</label><input id="fSeat" value="${esc(r.seat)}" /></div>
+    <div class="field"><label>大区</label>
+      <select id="fGroup">${Object.keys(GROUPS).map(k=>`<option value="${k}" ${k===r.group?"selected":""}>${k} · ${GROUPS[k].label}</option>`).join("")}</select>
+    </div>
+    <div class="field"><label>颜色</label>
+      <div class="color-row">
+        <input type="color" id="fColor" value="${c}" />
+        <button id="fColorReset" type="button">恢复默认色</button>
+      </div>
+      <div class="meta">锚点：${r.lon}, ${r.lat} · ${r.cells} 格 · ${r.km2} km²</div>
+    </div>`;
+  document.getElementById("fName").oninput=e=>{r.name=e.target.value;r.key=r.key||r.name;renderList();render();};
+  document.getElementById("fFull").oninput=e=>{r.full=e.target.value;};
+  document.getElementById("fSeat").oninput=e=>{r.seat=e.target.value;renderList();};
+  document.getElementById("fGroup").onchange=e=>{r.group=e.target.value;render();};
+  document.getElementById("fColor").oninput=e=>{overrides[r.id]=e.target.value;render();};
+  document.getElementById("fColorReset").onclick=()=>{delete overrides[r.id];renderInspector();render();};
+}
+
+// ── 画笔 ───────────────────────────────────────────────────────────────
+function cellFromEvent(e){
+  const rect=canvas.getBoundingClientRect();
+  const x=Math.floor((e.clientX-rect.left)/rect.width*COLS);
+  const y=Math.floor((e.clientY-rect.top)/rect.height*ROWS);
+  return x>=0&&x<COLS&&y>=0&&y<ROWS?[x,y]:null;
+}
+canvas.addEventListener("click",e=>{
+  const p=cellFromEvent(e); if(!p)return;
+  const [x,y]=p, i=y*COLS+x, mode=document.getElementById("mode").value;
+  if(mode==="inspect"){ select(ids[i]); return; }
+  let next = mode==="sea"?0 : mode==="void"?VOID : selected;
+  if(next===0||next===VOID||byId[next]) paintCell(i,next);
+});
+function paintCell(i,next){
+  const old=ids[i];
+  if(old===next)return;
+  if(old>0&&old!==VOID&&byId[old]) byId[old].cells--;
+  if(next>0&&next!==VOID&&byId[next]) byId[next].cells++;
+  ids[i]=next;
+  render(); renderList();
+  const r=byId[selected];
+  document.getElementById("foot").textContent=r?`已选：${r.name}（${r.group} · ${r.cells} 格）`:"";
+}
+
+// ── 导出 / 导入 ──────────────────────────────────────────────────────
+function download(name, text, mime){
+  const blob=new Blob([text],{type:mime||"text/plain;charset=utf-8"});
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob); a.download=name; a.click();
+  URL.revokeObjectURL(a.href);
+}
+function idsBase64(){
+  let s=""; const chunk=0x8000;
+  for(let i=0;i<ids.length;i+=chunk) s+=String.fromCharCode.apply(null, ids.subarray(i,i+chunk));
+  return btoa(s);
+}
+document.getElementById("btnCSV").onclick=()=>{
+  const head=["id","key","name","full","seat","group","lon","lat","cells","km2","color"];
+  const lines=[head.join(",")];
+  regions.forEach(r=>{
+    const row=[r.id,r.key,r.name,r.full,r.seat,r.group,r.lon,r.lat,r.cells,r.km2,rgbToHex(colorOf(r))]
+      .map(v=>`"${String(v??"").replace(/"/g,'""')}"`);
+    lines.push(row.join(","));
+  });
+  download("c28-regions-edited.csv","\uFEFF"+lines.join("\r\n"),"text/csv;charset=utf-8");
+};
+document.getElementById("btnJSON").onclick=()=>{
+  const payload={gridBase64:idsBase64(),regions,overrides};
+  download("c28-backup.json",JSON.stringify(payload,null,2),"application/json");
+};
+document.getElementById("btnJS").onclick=()=>{
+  const out=[
+    "// 由 map-editor.html 导出，替换 js/data.js 前请先备份原文件",
+    `window.CGrid = { cols: ${COLS}, rows: ${ROWS}, lon0: ${LON0}, lat0: ${LAT0}, cell: ${CELL} };`,
+    `window.CData = "${idsBase64()}";`,
+    "window.CRegions = "+JSON.stringify(regions,null,2)+";"
+  ].join("\n");
+  download("data.edited.js",out,"text/javascript;charset=utf-8");
+};
+document.getElementById("btnImport").onclick=()=>document.getElementById("fileImport").click();
+document.getElementById("fileImport").onchange=e=>{
+  const f=e.target.files[0]; if(!f)return;
+  const fr=new FileReader();
+  fr.onload=()=>{
+    try{
+      const p=JSON.parse(fr.result);
+      const bin=atob(p.gridBase64); ids=new Uint8Array(bin.length);
+      for(let i=0;i<bin.length;i++)ids[i]=bin.charCodeAt(i);
+      regions=p.regions; overrides=p.overrides||{};
+      Object.keys(byId).forEach(k=>delete byId[k]);
+      regions.forEach(r=>byId[r.id]=r);
+      selected=0; render(); renderList(); renderInspector();
+    }catch(err){alert("导入失败："+err.message);}
+  };
+  fr.readAsText(f);
+};
+document.getElementById("btnReset").onclick=()=>{
+  if(!confirm("还原为 js/data.js 原始数据？未导出的改动会丢失。"))return;
+  ids=Uint8Array.from(baseIds);
+  regions=JSON.parse(JSON.stringify(baseRegions));
+  overrides={}; selected=0;
+  Object.keys(byId).forEach(k=>delete byId[k]);
+  regions.forEach(r=>byId[r.id]=r);
+  render(); renderList(); renderInspector();
+};
+document.getElementById("q").oninput=renderList;
+document.getElementById("toggleLabel").onchange=render;
+
+render(); renderList();
+</script>
+</body>
+</html>

@@ -43,10 +43,20 @@
 - **看地图**：滚轮缩放、拖拽平移、双击放大，左下角可复位；放大到一定程度自动显示区域名。
 - **分享**：地址栏会记住当前状态。`#m=C&c=21&r=高卢` 这样的链接可以直接发给别人。
 
+## 地图编辑器（C 28 现代区域图）
+
+双击打开 `map-editor.html` 即可离线编辑 C 时空 28（21 世纪）这张 109 区的现代区域图，无需构建：
+
+- **点选**：地图或左侧列表选中区域；右侧可改名称、描述、中心、大区，用取色器单独上色，也可恢复默认色。
+- **画笔**：模式切到「刷入所选区域 / 无国陆地 / 海洋」，在地图上逐格重划边界；格数自动重算。
+- **导出**：`导出 CSV`（Excel 可直接打开，含名称、中心、大区、经纬度、格数、面积、色号）；`导出 JSON 备份`（含网格与全部改动，可再导入还原）；`导出补丁 data.js`（格式与 `js/data.js` 一致，备份原文件后即可替换回项目）。
+- 未导出的改动只存在于当前页面；「还原原始数据」可回到 `js/data.js` 初始状态。当前区域表的只读快照见 `docs/c28-regions.csv`，由 `scripts/export_regions_csv.py` 生成。
+
 ## 目录
 
 ```
 index.html              页面骨架
+map-editor.html        C28 现代区域图离线编辑器（改字、上色、逐格重划、导出）
 css/style.css           全部样式（深色图版风格）
 js/data.js              现代底图数据（build_map.py 生成，勿手改）
 js/hist.js              历史世纪底图（build_hist.py 生成，勿手改）
@@ -56,6 +66,7 @@ js/app.js               绘制、交互、面板、时间轴
 scripts/build_map.py    现代底图构建（Natural Earth → 0.5° 像素网格）
 scripts/build_hist.py   历史世纪底图构建（地块多边形 → 0.5° 像素网格）
 scripts/build_real.py   20、21 世纪政区图构建（逐国边界 → 0.5° 像素网格）
+scripts/export_regions_csv.py  导出 C28 区域表 CSV（docs/c28-regions.csv）
 scripts/make_readme.py  由 data.js 生成本文件里的区域清单
 scripts/geodata/        原始地理数据（不入库，见下）
 ```
