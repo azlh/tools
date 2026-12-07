@@ -382,6 +382,42 @@
     });
   }
 
+  // 殖民地与宗主国同色、分属不同区域：按前缀认宗主国，继承其色相/饱和度，只拉明度
+  var COLONY_OWNER = [
+    ['英属', ['英国', '大英帝国', '大不列颠']],
+    ['法属', ['法国', '法兰西', '法兰西王国']],
+    ['荷属', ['荷兰', '荷兰王国']],
+    ['比属', ['比利时']],
+    ['葡属', ['葡萄牙', '葡萄牙王国']],
+    ['西属', ['西班牙', '西班牙王国']],
+    ['美属', ['美国']],
+    ['澳属', ['澳大利亚']]
+  ];
+  function ownerColor(colors, aliases) {
+    for (var i = 0; i < aliases.length; i++) if (colors[aliases[i]]) return colors[aliases[i]];
+    return null;
+  }
+  function bindColonies(colors) {
+    COLONY_OWNER.forEach(function (entry) {
+      var prefix = entry[0], aliases = entry[1];
+      var base = null;
+      for (var a = 0; a < aliases.length; a++) if (colors[aliases[a]]) { base = colors[aliases[a]]; break; }
+      if (!base) return;
+      var members = Object.keys(colors).filter(function (n) { return n.indexOf(prefix) === 0; });
+      members.forEach(function (n, i) {
+        var dl = (i % 2 ? -7 : 6);
+        colors[n] = [base[0], base[1], Math.max(22, Math.min(62, base[2] + dl))];
+      });
+    });
+    var special = [['西南非(南非委任)', ['南非']], ['新西兰领地', ['新西兰']]];
+    special.forEach(function (entry) {
+      var base = ownerColor(colors, entry[1]);
+      if (base && colors[entry[0]]) {
+        colors[entry[0]] = [base[0], base[1], Math.max(22, Math.min(62, base[2] - 7))];
+      }
+    });
+  }
+
   function buildHistColors() {
     HIST_COLORS = {};
     var groups = {}, seen = {};
@@ -398,6 +434,7 @@
       var pal = (groupByKey[g] || GROUPS[0]).hsl;
       familyColors(groups[g].sort(), pal, HIST_COLORS, []);
     });
+    bindColonies(HIST_COLORS);
   }
 
   // 现代政区图有 170 多个政权，同组内要拉开明暗，否则相邻两国一个色
@@ -416,6 +453,7 @@
       var pal = (groupByKey[g] || GROUPS[0]).hsl;
       familyColors(groups[g].sort(), pal, REAL_COLORS, []);
     });
+    bindColonies(REAL_COLORS);
   }
 
   // ── 画布

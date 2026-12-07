@@ -200,6 +200,8 @@ SKIP = set(k for k, v in CN.items() if v is None)
 # ---------------------------------------------------------------- 1945 年前后政权
 # 二战结束、早期去殖民断面（1945—1949 前后）：只列与当代主权名不同、
 # 或仍在宗主国/占领军名下的地方；未列者沿用当代主权名。
+# 殖民地与宗主国同色，但分属不同区域：殖民地一律"X属Y"命名，
+# 按当时的殖民辖区拆分（英属印度、法属西非、比属刚果……），不再并成宗主国一块。
 N1945 = {
     # 苏联（十五个加盟共和国）
     "Russia": "苏联", "Ukraine": "苏联", "Belarus": "苏联", "Moldova": "苏联",
@@ -213,53 +215,57 @@ N1945 = {
     "Serbia": "南斯拉夫", "Croatia": "南斯拉夫", "Slovenia": "南斯拉夫",
     "Bosnia and Herz.": "南斯拉夫", "Montenegro": "南斯拉夫",
     "Macedonia": "南斯拉夫", "Kosovo": "南斯拉夫",
-    "Malta": "英国", "Cyprus": "英国", "N. Cyprus": "英国",
     # 东亚：日本被盟军占领，朝鲜半岛以三八线分占；中国为国共对立格局
     "Japan": "盟国占领日本", "North Korea": "苏占朝鲜", "South Korea": "美占朝鲜",
     "China": "中华民国", "Taiwan": "中华民国",
-    # 南亚与东南亚：英属印度、法属印度支那、荷属东印度仍在
-    "India": "英国", "Pakistan": "英国", "Bangladesh": "英国", "Sri Lanka": "英国",
-    "Siachen Glacier": "英国",
-    "Myanmar": "英国", "Bhutan": "英国",
-    "Malaysia": "英国", "Singapore": "英国", "Brunei": "英国",
-    "Indonesia": "荷兰",
-    "Vietnam": "法国", "Laos": "法国", "Cambodia": "法国",
-    # 西亚：海湾诸邦为英国保护国，巴勒斯坦为英国托管
-    "Kuwait": "英国", "Bahrain": "英国", "Qatar": "英国", "United Arab Emirates": "英国",
-    "Palestine": "约旦",
-    "Hong Kong": "英国", "Macao": "葡萄牙", "Timor-Leste": "葡萄牙",
-    # 北非与西非：法属殖民地/保护国
-    "Morocco": "法国", "Algeria": "法国", "Tunisia": "法国", "Libya": "英国",
-    "Senegal": "法国", "Mauritania": "法国", "Mali": "法国", "Niger": "法国",
-    "Chad": "法国", "Burkina Faso": "法国", "Guinea": "法国", "Côte d'Ivoire": "法国",
-    "Benin": "法国", "Togo": "法国", "Cameroon": "法国", "Central African Rep.": "法国",
-    "Gabon": "法国", "Congo": "法国", "Madagascar": "法国", "Comoros": "法国",
-    "Djibouti": "法国",
-    # 比属刚果
-    "Dem. Rep. Congo": "比利时", "Rwanda": "比利时", "Burundi": "比利时",
-    # 英属非洲
-    "Nigeria": "英国", "Ghana": "英国", "Gambia": "英国", "Sierra Leone": "英国",
-    "Kenya": "英国", "Uganda": "英国", "Tanzania": "英国", "Malawi": "英国",
-    "Zambia": "英国", "Zimbabwe": "英国", "Botswana": "英国", "Lesotho": "英国",
-    "eSwatini": "英国", "Mauritius": "英国", "Seychelles": "英国",
-    "Somalia": "英国", "Somaliland": "英国", "Sudan": "英国", "S. Sudan": "英国",
-    # 葡属、西属非洲
-    "Angola": "葡萄牙", "Mozambique": "葡萄牙", "Guinea-Bissau": "葡萄牙",
-    "Cabo Verde": "葡萄牙", "São Tomé and Principe": "葡萄牙",
-    "Eq. Guinea": "西班牙", "W. Sahara": "西班牙",
-    # 南非委任统治西南非洲；厄立特里亚为英国军管
-    "Namibia": "南非", "Eritrea": "英国",
-    # 美洲与太平洋殖民地
-    "Guyana": "英国", "Belize": "英国", "Jamaica": "英国",
-    "Trinidad and Tobago": "英国", "Barbados": "英国", "Bahamas": "英国",
-    "Falkland Is.": "英国", "Suriname": "荷兰",
-    "Papua New Guinea": "澳大利亚", "Fiji": "英国", "Solomon Is.": "英国",
-    "Vanuatu": "英法共管", "Samoa": "新西兰", "Tonga": "英国",
-    "Kiribati": "英国", "Nauru": "澳大利亚", "Micronesia": "美国",
-    "Marshall Is.": "美国", "Palau": "美国",
-    "New Caledonia": "法国", "Fr. Polynesia": "法国", "Wallis and Futuna Is.": "法国",
-    "Cook Is.": "新西兰", "Niue": "新西兰", "Norfolk Island": "澳大利亚",
-    "Pitcairn Is.": "英国",
+    # ── 英属殖民地（与英国本土同色，分属不同区域）
+    "India": "英属印度", "Pakistan": "英属印度", "Bangladesh": "英属印度",
+    "Sri Lanka": "英属印度", "Bhutan": "英属印度", "Siachen Glacier": "英属印度",
+    "Myanmar": "英属缅甸",
+    "Malaysia": "英属马来亚", "Singapore": "英属马来亚", "Brunei": "英属马来亚",
+    "Palestine": "英属巴勒斯坦", "Hong Kong": "英属香港",
+    "Cyprus": "英属塞浦路斯", "N. Cyprus": "英属塞浦路斯", "Malta": "英属马耳他",
+    "Kuwait": "英属海湾", "Bahrain": "英属海湾", "Qatar": "英属海湾",
+    "United Arab Emirates": "英属海湾",
+    # 英属非洲：西非、东非、苏丹、索马里分辖区
+    "Nigeria": "英属西非", "Ghana": "英属西非", "Gambia": "英属西非",
+    "Sierra Leone": "英属西非",
+    "Kenya": "英属东非", "Uganda": "英属东非", "Tanzania": "英属东非",
+    "Malawi": "英属东非", "Zambia": "英属东非", "Zimbabwe": "英属东非",
+    "Botswana": "英属东非", "Lesotho": "英属东非", "eSwatini": "英属东非",
+    "Mauritius": "英属东非", "Seychelles": "英属东非",
+    "Sudan": "英属苏丹", "S. Sudan": "英属苏丹",
+    "Somalia": "英属索马里", "Somaliland": "英属索马里", "Eritrea": "英属索马里",
+    "Libya": "英属利比亚",
+    # 英属加勒比与太平洋
+    "Guyana": "英属加勒比", "Belize": "英属加勒比", "Jamaica": "英属加勒比",
+    "Trinidad and Tobago": "英属加勒比", "Barbados": "英属加勒比",
+    "Bahamas": "英属加勒比", "Falkland Is.": "英属加勒比",
+    "Fiji": "英属太平洋", "Solomon Is.": "英属太平洋", "Tonga": "英属太平洋",
+    "Kiribati": "英属太平洋", "Pitcairn Is.": "英属太平洋",
+    # ── 法属殖民地
+    "Morocco": "法属北非", "Algeria": "法属北非", "Tunisia": "法属北非",
+    "Senegal": "法属西非", "Mauritania": "法属西非", "Mali": "法属西非",
+    "Niger": "法属西非", "Burkina Faso": "法属西非", "Guinea": "法属西非",
+    "Côte d'Ivoire": "法属西非", "Benin": "法属西非", "Togo": "法属西非",
+    "Chad": "法属赤道非洲", "Central African Rep.": "法属赤道非洲",
+    "Gabon": "法属赤道非洲", "Congo": "法属赤道非洲", "Cameroon": "法属赤道非洲",
+    "Madagascar": "法属马达加斯加", "Comoros": "法属马达加斯加", "Djibouti": "法属马达加斯加",
+    "Vietnam": "法属印度支那", "Laos": "法属印度支那", "Cambodia": "法属印度支那",
+    "New Caledonia": "法属太平洋", "Fr. Polynesia": "法属太平洋",
+    "Wallis and Futuna Is.": "法属太平洋",
+    # ── 荷、比、葡、西、美、澳、新属地
+    "Indonesia": "荷属东印度", "Suriname": "荷属苏里南",
+    "Dem. Rep. Congo": "比属刚果", "Rwanda": "比属刚果", "Burundi": "比属刚果",
+    "Angola": "葡属非洲", "Mozambique": "葡属非洲", "Guinea-Bissau": "葡属非洲",
+    "Cabo Verde": "葡属非洲", "São Tomé and Principe": "葡属非洲",
+    "Timor-Leste": "葡属帝汶", "Macao": "葡属澳门",
+    "Eq. Guinea": "西属几内亚", "W. Sahara": "西属撒哈拉",
+    "Namibia": "西南非(南非委任)",
+    "Micronesia": "美属太平洋", "Marshall Is.": "美属太平洋", "Palau": "美属太平洋",
+    "Papua New Guinea": "澳属巴布亚", "Nauru": "澳属太平洋", "Norfolk Island": "澳属太平洋",
+    "Cook Is.": "新西兰领地", "Niue": "新西兰领地", "Samoa": "新西兰领地",
+    "Vanuatu": "英法共管",
 }
 
 NOTE1945 = {
@@ -268,13 +274,17 @@ NOTE1945 = {
     "盟国占领日本": "盟军单独占领，1952 年和约生效",
     "苏占朝鲜": "三八线以北，苏军受降",
     "美占朝鲜": "三八线以南，美军受降",
-    "英国": "本土与殖民地（含英属印度、非洲、东南亚）",
-    "法国": "本土与法属殖民地（含北非、西非、印度支那）",
+    "英国": "联合王国本土",
+    "法国": "法兰西本土",
     "苏联": "十五个加盟共和国",
-    "中国": "中华民国，抗战胜利后",
     "中华民国": "国共对立，解放区与国统区并存",
     "中共解放区": "敌后抗日根据地，1945 年扩至华北、西北",
-    "荷兰": "本土与荷属东印度",
+    "荷兰": "荷兰本土",
+    "英属印度": "英属印度次大陆，含今印巴与斯里兰卡，1947 年分立",
+    "法属印度支那": "越老柬三国，二战后重启战争",
+    "比属刚果": "比利时殖民地，今刚果金与卢旺达、布隆迪",
+    "西南非(南非委任)": "国际联盟委任统治，南非代管",
+    "英法共管": "新赫布里底群岛，英法联合管理",
 }
 
 # 标签锚点：跨洲属地会把中位数拉到殖民地
@@ -289,6 +299,21 @@ LABEL_AT = {
     "盟国占领德国": (10.0, 51.0), "盟国占领奥地利": (14.0, 47.0),
     "盟国占领日本": (138.0, 36.0), "苏占朝鲜": (127.0, 40.5), "美占朝鲜": (127.0, 36.0),
     "中华民国": (104.0, 35.0), "中共解放区": (113.0, 38.0),
+    # 殖民地锚点：标签压在本辖区中心，不被海外属地拽走
+    "英属印度": (78.0, 22.0), "英属缅甸": (96.0, 20.0), "英属马来亚": (102.0, 4.0),
+    "英属巴勒斯坦": (35.0, 32.0), "英属香港": (114.2, 22.3),
+    "英属塞浦路斯": (33.0, 35.0), "英属马耳他": (14.4, 35.9),
+    "英属海湾": (48.0, 24.0), "英属西非": (-1.0, 8.0), "英属东非": (37.0, -3.0),
+    "英属苏丹": (30.0, 13.0), "英属索马里": (46.0, 6.0), "英属利比亚": (17.0, 27.0),
+    "英属加勒比": (-60.0, 18.0), "英属太平洋": (160.0, -18.0),
+    "法属北非": (3.0, 30.0), "法属西非": (-2.0, 14.0), "法属赤道非洲": (18.0, 6.0),
+    "法属马达加斯加": (47.0, -18.0), "法属印度支那": (105.0, 16.0),
+    "法属太平洋": (165.0, -18.0),
+    "荷属东印度": (114.0, -2.0), "荷属苏里南": (-55.0, 4.0),
+    "比属刚果": (22.0, -3.0), "葡属非洲": (18.0, -12.0), "葡属帝汶": (126.0, -9.0),
+    "葡属澳门": (113.5, 22.0), "西属几内亚": (10.0, 2.0), "西属撒哈拉": (-12.0, 24.0),
+    "西南非(南非委任)": (17.0, -22.0), "美属太平洋": (150.0, 7.0),
+    "澳属巴布亚": (145.0, -6.0), "澳属太平洋": (167.0, -20.0), "新西兰领地": (-172.0, -13.8),
 }
 
 # 手绘叠加地块：现代国界几何里没有的内战/根据地格局，按多边形补画。
@@ -360,6 +385,17 @@ GROUP = {
     "苏里南": "AM", "厄瓜多尔": "AM", "秘鲁": "AM", "玻利维亚": "AM",
     "巴西": "AM", "巴拉圭": "AM", "乌拉圭": "AM", "阿根廷": "AM",
     "智利": "AM", "福克兰": "AM",
+    # 1945 殖民地辖区（与宗主国同色，分属不同区域）
+    "英属印度": "SA", "英属缅甸": "SE", "英属马来亚": "SE", "英属巴勒斯坦": "ME",
+    "英属香港": "EA", "英属塞浦路斯": "ME", "英属马耳他": "EU", "英属海湾": "ME",
+    "英属西非": "AF", "英属东非": "AF", "英属苏丹": "ME", "英属索马里": "AF",
+    "英属利比亚": "ME", "英属加勒比": "AM", "英属太平洋": "SE",
+    "法属北非": "ME", "法属西非": "AF", "法属赤道非洲": "AF", "法属马达加斯加": "AF",
+    "法属印度支那": "SE", "法属太平洋": "SE",
+    "荷属东印度": "SE", "荷属苏里南": "AM", "比属刚果": "AF",
+    "葡属非洲": "AF", "葡属帝汶": "SE", "葡属澳门": "EA",
+    "西属几内亚": "AF", "西属撒哈拉": "ME", "西南非(南非委任)": "AF",
+    "美属太平洋": "SE", "澳属巴布亚": "SE", "澳属太平洋": "SE", "新西兰领地": "SE",
 }
 
 
@@ -508,12 +544,15 @@ def main():
             if s in LABEL_AT:
                 lon, lat = LABEL_AT[s]
             km2 = float(cell_km2[[p[0] for p in cells]].sum())
-            if s in ("英国", "法国", "葡萄牙", "西班牙", "荷兰", "比利时") and len(cells) > 400:
-                full = "本土与殖民地"
-            elif s in ("苏联", "美国", "中国"):
-                full = NOTE1945.get(s, "独立国") if century == 20 else "独立国"
+            if century == 20:
+                if s in NOTE1945:
+                    full = NOTE1945[s]
+                elif any(k in s for k in ("属", "委任", "共管")):
+                    full = "宗主国属地"
+                else:
+                    full = "独立国"
             else:
-                full = NOTE1945.get(s, "独立国") if century == 20 else "独立国"
+                full = "独立国"
             regions.append({
                 "id": sid[s], "n": s, "g": group_of(s, lon, lat), "s": "",
                 "f": full, "lon": lon, "lat": lat,
