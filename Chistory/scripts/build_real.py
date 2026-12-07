@@ -214,8 +214,9 @@ N1945 = {
     "Bosnia and Herz.": "南斯拉夫", "Montenegro": "南斯拉夫",
     "Macedonia": "南斯拉夫", "Kosovo": "南斯拉夫",
     "Malta": "英国", "Cyprus": "英国", "N. Cyprus": "英国",
-    # 东亚：日本被盟军占领，朝鲜半岛以三八线分占
+    # 东亚：日本被盟军占领，朝鲜半岛以三八线分占；中国为国共对立格局
     "Japan": "盟国占领日本", "North Korea": "苏占朝鲜", "South Korea": "美占朝鲜",
+    "China": "中华民国", "Taiwan": "中华民国",
     # 南亚与东南亚：英属印度、法属印度支那、荷属东印度仍在
     "India": "英国", "Pakistan": "英国", "Bangladesh": "英国", "Sri Lanka": "英国",
     "Siachen Glacier": "英国",
@@ -271,6 +272,8 @@ NOTE1945 = {
     "法国": "本土与法属殖民地（含北非、西非、印度支那）",
     "苏联": "十五个加盟共和国",
     "中国": "中华民国，抗战胜利后",
+    "中华民国": "国共对立，解放区与国统区并存",
+    "中共解放区": "敌后抗日根据地，1945 年扩至华北、西北",
     "荷兰": "本土与荷属东印度",
 }
 
@@ -285,6 +288,14 @@ LABEL_AT = {
     "中国": (104.0, 35.0), "日本": (138.0, 36.0), "蒙古": (103.0, 46.5),
     "盟国占领德国": (10.0, 51.0), "盟国占领奥地利": (14.0, 47.0),
     "盟国占领日本": (138.0, 36.0), "苏占朝鲜": (127.0, 40.5), "美占朝鲜": (127.0, 36.0),
+    "中华民国": (104.0, 35.0), "中共解放区": (113.0, 38.0),
+}
+
+# 手绘叠加地块：现代国界几何里没有的内战/根据地格局，按多边形补画。
+# 1945 年华北—西北的中共解放区（敌后抗日根据地连成的农村区块）。
+OVERLAY = {
+    "中共解放区": [[105.0, 38.5], [110.0, 40.5], [116.0, 41.5], [122.0, 40.0],
+                  [121.0, 36.5], [115.0, 34.5], [109.0, 34.8], [105.5, 36.5]],
 }
 
 # 大区归属：按国名硬编，不靠经纬度猜。经纬度兜底（classify）只用于表里没有的新国名。
@@ -332,6 +343,7 @@ GROUP = {
     # 东亚
     "中国": "EA", "蒙古": "EA", "朝鲜": "EA", "韩国": "EA", "日本": "EA",
     "盟国占领日本": "EA", "苏占朝鲜": "EA", "美占朝鲜": "EA",
+    "中华民国": "EA", "中共解放区": "EA",
     # 东南亚与大洋洲
     "越南": "SE", "老挝": "SE", "柬埔寨": "SE", "泰国": "SE", "缅甸": "SE",
     "马来西亚": "SE", "马来亚": "SE", "新加坡": "SE", "印尼": "SE",
@@ -460,15 +472,21 @@ def main():
                 best = comp
         return best
 
-    def emit_map(state_of, century):
+    def emit_map(state_of, century, overlay=None):
         states = {}
+        ov_set = {c for cells in (overlay or {}).values() for c in cells}
         ys, xs = np.nonzero(GRID)
         for r, c in zip(ys, xs):
+            if (int(r), int(c)) in ov_set:
+                continue
             cn = names[GRID[r, c] - 1]
             st = state_of(cn)
             if not st:
                 continue
             states.setdefault(st, []).append((int(r), int(c)))
+        if overlay:
+            for st, cells in overlay.items():
+                states.setdefault(st, []).extend(cells)
         order = sorted(states, key=lambda s: -len(states[s]))
         sid = {s: i + 1 for i, s in enumerate(order)}
         out = np.zeros((ROWS, COLS), dtype=np.uint8)
@@ -513,8 +531,22 @@ def main():
             rle.append(",".join(run))
         return {"n": len(order), "rle": ",".join(rle), "regions": regions}
 
+    def overlay_cells():
+        out = {}
+        for st, ring in OVERLAY.items():
+            poly = Polygon(ring)
+            minx, miny, maxx, maxy = poly.bounds
+            c0 = max(0, int((minx - LON0) / CELL)); c1 = min(COLS, int((maxx - LON0) / CELL) + 1)
+            r0 = max(0, int((LAT0 - maxy) / CELL)); r1 = min(ROWS, int((LAT0 - miny) / CELL) + 1)
+            X, Y = np.meshgrid(lons[c0:c1], lats[r0:r1])
+            mask = contains_xy(poly, X, Y)
+            rr, cc = np.where(mask)
+            out[st] = [(int(r0 + i), int(c0 + j)) for i, j in zip(rr, cc)
+                       if GRID[r0 + i, c0 + j] > 0]
+        return out
+
     m21 = emit_map(lambda n: CN.get(n), 21)
-    m20 = emit_map(lambda n: N1945.get(n) or CN.get(n), 20)
+    m20 = emit_map(lambda n: N1945.get(n) or CN.get(n), 20, overlay_cells())
 
     js = ("// 由 scripts/build_real.py 生成，请勿手工编辑\n"
           "window.CReal = %s;\n" % json.dumps({"20": m20, "21": m21}, ensure_ascii=False,
