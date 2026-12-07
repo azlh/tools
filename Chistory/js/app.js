@@ -34,6 +34,39 @@
 
   // 现代（C 时空 21 世纪）那一套
   var MODERN = { ids: decodeB64(window.CData), regions: window.CRegions || [] };
+
+  // 编辑器（map-editor.html）推送的临时预览快照：覆盖对应时间点，不落盘
+  function idsToRle(a) {
+    var out = [], prev = a[0], cnt = 1;
+    for (var i = 1; i < a.length; i++) {
+      if (a[i] === prev) cnt++; else { out.push(prev + ":" + cnt); prev = a[i]; cnt = 1; }
+    }
+    out.push(prev + ":" + cnt);
+    return out.join(",");
+  }
+  (function applyEditorOverride() {
+    var raw = null;
+    try { raw = localStorage.getItem('chistory.editor.override'); } catch (e) { return; }
+    if (!raw) return;
+    var p; try { p = JSON.parse(raw); } catch (e) { return; }
+    if (!p || !p.kind) return;
+    var bytes = decodeB64(p.gridBase64);
+    if (p.kind === 'modern') {
+      MODERN.ids = bytes;
+      MODERN.regions = p.regions.map(function (r) {
+        return { id: r.id, key: r.key || r.name, name: r.name, full: r.full, seat: r.seat, group: r.group, lon: r.lon, lat: r.lat, cells: r.cells, km2: r.km2 };
+      });
+    } else {
+      var tbl = p.kind === 'hist' ? window.CHist : window.CReal;
+      if (!tbl) return;
+      var regions = p.regions.map(function (r) {
+        var o = { id: r.id, n: r.name, g: r.group, s: r.seat, f: r.full, lon: r.lon, lat: r.lat, cells: r.cells, km2: r.km2 };
+        if (r.alias && r.alias.length) o.a = r.alias;
+        return o;
+      });
+      tbl[p.slot] = { n: regions.length, rle: idsToRle(bytes), regions: regions };
+    }
+  })();
   var ids = MODERN.ids;
   var REGIONS = MODERN.regions;
   var byId = {};

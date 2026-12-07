@@ -97,6 +97,7 @@
       <button id="btnDelete" class="danger">删除文明</button>
       <button id="btnReset">还原本图原始数据</button>
       <button id="btnImport">导入 JSON</button>
+      <button class="primary" id="btnPush">推送到前端预览</button>
       <input type="file" id="fileImport" accept="application/json" hidden />
     </div>
     <canvas id="map" width="720" height="280"></canvas>
@@ -638,6 +639,15 @@ document.getElementById("btnJS").onclick=()=>{
   download(fname,out,"text/javascript;charset=utf-8");
 };
 document.getElementById("btnImport").onclick=()=>document.getElementById("fileImport").click();
+function pushPreview(){
+  const payload={kind,slot,gridBase64:encodeB64(ids),regions};
+  try{localStorage.setItem("chistory.editor.override",JSON.stringify(payload));}
+  catch(err){alert("写入本地存储失败："+err.message);return;}
+  const hash=kind==="modern"?"#m=C&c=21":"#m=R&c="+slot;
+  window.open("index.html"+hash,"_blank");
+  document.getElementById("foot").textContent="已推送到前端预览（临时快照，不写入 js 文件）";
+}
+document.getElementById("btnPush").onclick=pushPreview;
 document.getElementById("fileImport").onchange=e=>{
   const f=e.target.files[0]; if(!f)return;
   const fr=new FileReader();
