@@ -76,6 +76,18 @@
           <option value="sea">刷成海洋</option>
         </select>
       </label>
+      <label class="tool">笔刷
+        <select id="brush">
+          <option value="1">1 格</option>
+          <option value="3" selected>3 格</option>
+          <option value="5">5 格</option>
+          <option value="7">7 格</option>
+        </select>
+      </label>
+      <div class="zoombtns">
+        <button id="btnUndo" title="Ctrl+Z">撤销</button>
+        <button id="btnRedo" title="Ctrl+Y / Ctrl+Shift+Z">恢复</button>
+      </div>
       <div class="zoombtns">
         <button id="zoomOut" title="缩小">−</button>
         <button id="zoomIn" title="放大">＋</button>
@@ -125,6 +137,7 @@ let overrides = {};
 let selected = 0;
 let orderCache = {};
 const byId = {};
+let undoStack = [], redoStack = [];
 
 const canvas=document.getElementById("map"), ctx=canvas.getContext("2d");
 const off=document.createElement("canvas"); off.width=COLS; off.height=ROWS;
@@ -149,6 +162,7 @@ function slotLabel(k){
 
 function loadSlot(kind_, slot_){
   kind=kind_; slot=slot_; overrides={}; selected=0;
+  undoStack=[]; redoStack=[];
   Object.keys(byId).forEach(k=>delete byId[k]);
   if(kind==="modern"){
     ids=Uint8Array.from(decodeB64(window.CData));
@@ -174,6 +188,150 @@ function hsl2rgb(h,s,l){
     if(t<2/3)return p+(q-p)*(2/3-t)*6; return p;};
   return [Math.round(hue(h+1/3)*255),Math.round(hue(h)*255),Math.round(hue(h-1/3)*255)];
 }
+// ── 钉色表（与 app.js HIST_TINT 保持一致）──────────────────────────────
+const HIST_TINT = {
+  '夏':[350,54,38],'商':[0,62,44],'西周':[7,60,48],'东周':[13,50,41],'秦':[356,70,49],'西汉':[2,58,57],
+  '赵':[20,52,47],'魏':[340,44,43],'楚':[350,42,58],'蜀':[11,45,52],'匈奴':[32,76,55],'大月氏':[26,58,40],
+  '卫氏朝鲜':[45,40,50],'库施':[64,20,42],'库施王朝':[64,20,42],
+  '东汉':[2,58,52],'曹魏':[356,58,46],'蜀汉':[6,50,50],'东吴':[348,46,52],'西晋':[0,55,48],'东晋':[352,48,54],
+  '前秦':[10,52,44],'北魏':[4,50,40],'南朝':[350,46,55],'隋':[2,60,50],'唐':[0,64,48],'北宋':[6,56,52],
+  '南宋':[358,50,58],'明':[0,62,50],'元':[354,52,40],'清':[354,52,44],'中国':[4,66,52],
+  '中华民国':[4,60,48],'中共解放区':[356,58,40],
+  '突厥':[32,70,52],'回鹘':[28,62,48],'辽':[26,58,46],'金':[20,52,42],'蒙古':[34,68,50],'蒙古帝国':[34,68,50],
+  '北元':[26,60,46],'瓦剌':[36,58,48],'吐蕃':[340,30,40],
+  '高句丽':[45,40,46],'新罗':[48,38,50],'高丽':[44,36,44],'朝鲜':[46,34,48],'韩国':[46,34,48],
+  '大和朝廷':[52,34,44],'日本':[50,36,50],
+  '西罗马帝国':[214,40,48],'东罗马帝国':[200,45,56],'拜占庭帝国':[200,45,56],'法兰克':[206,30,44],
+  '法兰西':[214,38,50],'神圣罗马帝国':[210,22,38],'英格兰':[220,34,42],'英国':[220,34,42],'卡斯蒂利亚':[200,26,44],
+  '西班牙':[204,28,50],'后倭马亚':[196,30,46],'科尔多瓦哈里发':[196,30,46],'伦巴第':[212,28,40],
+  '西哥特':[208,24,36],'威尼斯':[190,32,44],'意大利':[206,40,52],'奥地利':[210,20,36],'奥匈帝国':[210,20,36],
+  '俄罗斯':[196,24,40],'莫斯科':[196,24,40],'基辅罗斯':[190,22,42],'苏联':[350,42,30],'普鲁士':[212,24,38],
+  '德意志':[216,26,44],
+  '帕提亚':[104,30,46],'萨珊王朝':[104,32,40],'阿拉伯帝国':[100,30,40],'阿拔斯王朝':[96,28,44],
+  '法蒂玛王朝':[108,26,48],'塞尔柱帝国':[92,22,36],'花剌子模':[88,24,40],'帖木儿':[96,26,42],'萨法维':[112,28,44],
+  '波斯':[106,26,42],'伊朗':[104,24,44],'奥斯曼帝国':[110,34,38],'土耳其':[110,30,44],'埃及':[100,20,40],
+  '贵霜':[270,30,44],'笈多王朝':[274,30,50],'戒日王朝':[272,26,46],'帕拉':[266,24,44],'伽色尼':[276,24,34],
+  '德里苏丹':[272,28,44],'莫卧儿':[276,32,48],'马拉塔':[268,26,40],'朱罗':[280,28,46],'维查耶纳伽尔':[292,26,42],
+  '印度':[274,30,48],'英属印度':[272,24,40],
+  '阿克苏姆':[60,20,44],'埃塞俄比亚':[60,20,44],
+  '扶南':[330,28,44],'真腊':[336,26,40],'吴哥':[344,30,46],'阿瑜陀耶':[324,26,44],'暹罗':[320,28,46],
+  '越南':[310,24,42],'特奥蒂瓦坎':[40,36,46],'玛雅':[44,32,44],'托尔特克':[36,34,42],'阿兹特克':[48,40,48],
+  '莫切':[46,30,42],'瓦里':[42,28,40],'奇穆':[50,32,46],'印加':[46,36,50],'美国':[48,44,56],'墨西哥':[40,40,44],
+  '秘鲁':[44,36,48],'马其顿':[186,36,44],'马其顿王国':[186,36,44],'罗马共和国':[212,44,52],'罗马帝国':[206,52,60],
+  '法国':[206,26,52],'德国':[214,18,34],'西德':[214,18,34],'东德':[210,22,46],'西班牙':[202,30,56],
+  '葡萄牙':[188,34,44],'荷兰':[216,32,58],'比利时':[226,24,42],'瑞士':[0,6,52],'瑞典':[204,34,48],'挪威':[200,26,38],
+  '丹麦':[212,30,40],'芬兰':[206,20,44],'波兰':[214,34,46],'捷克斯洛伐克':[208,22,40],'捷克':[208,22,40],
+  '斯洛伐克':[216,20,52],'匈牙利':[200,24,44],'罗马尼亚':[210,28,42],'保加利亚':[204,22,46],'希腊':[196,36,54],
+  '南斯拉夫':[214,26,44],'塞尔维亚':[214,26,44],'克罗地亚':[202,30,52],'阿尔巴尼亚':[200,18,38],
+  '乌克兰':[206,34,50],'白俄罗斯':[212,20,44],'加拿大':[206,20,44],'巴西':[66,30,46],'阿根廷':[48,34,50],
+  '智利':[38,32,54],'哥伦比亚':[52,34,48],'委内瑞拉':[58,32,42],'古巴':[56,34,46],'日本':[48,34,48],
+  '朝鲜':[16,26,36],'蒙古':[36,26,44],'泰国':[320,30,48],'缅甸':[330,26,42],'柬埔寨':[336,30,46],'老挝':[326,24,38],
+  '马来西亚':[322,34,50],'印尼':[330,28,42],'菲律宾':[334,32,50],'新加坡':[318,40,52],'巴基斯坦':[266,30,42],
+  '孟加拉':[270,24,40],'斯里兰卡':[278,28,52],'尼泊尔':[264,26,46],'阿富汗':[258,22,44],'伊拉克':[96,26,42],
+  '沙特':[110,30,40],'以色列':[100,34,46],'叙利亚':[92,24,40],'约旦':[104,22,46],'黎巴嫩':[108,30,50],
+  '也门':[114,26,40],'阿曼':[102,28,46],'阿联酋':[108,24,44],'科威特':[98,30,50],'卡塔尔':[112,20,48],'巴林':[104,26,54],
+  '尼日利亚':[64,18,44],'南非':[72,16,46],'肯尼亚':[66,14,38],'坦桑尼亚':[70,12,42],'刚果金':[68,16,34],'刚果布':[64,12,40],
+  '阿尔及利亚':[66,14,48],'摩洛哥':[72,14,38],'利比亚':[68,18,46],'突尼斯':[62,12,44],'苏丹':[60,16,42],'加纳':[58,14,46],
+  '塞内加尔':[66,12,50],'马里':[62,18,38],'安哥拉':[70,16,44],'莫桑比克':[74,12,40],'津巴布韦':[68,14,42],'赞比亚':[72,10,38],
+  '马达加斯加':[60,12,46],'索马里':[64,16,44],'澳大利亚':[38,30,50],'新西兰':[42,26,44],
+  '南朝梁':[342,42,60],'后秦':[8,50,42],'南燕':[12,46,40],'北凉':[16,44,44],'谯蜀':[4,44,52],'西夏':[40,42,34],
+  '于阗':[30,44,50],'越南李朝':[10,44,42],'大理国':[318,26,50],'南诏':[322,26,46],'吐谷浑':[332,24,46],
+  '渤海国':[40,36,44],'夫余':[44,30,42],'百济':[46,34,48],'统一新罗':[48,38,50],'倭国':[52,36,48],'鲜卑':[24,60,48],
+  '柔然':[34,64,46],'回鹘汗国':[28,62,48],'高昌回鹘':[30,54,50],'西辽':[22,52,44],'察合台汗国':[34,44,44],'金帐汗国':[20,38,32],
+  '林邑':[310,32,48],'占城':[306,32,48],'越南陈朝':[10,44,42],'骠国':[300,26,42],'蒲甘王朝':[296,28,44],'素可泰王国':[316,26,48],
+  '吴哥王朝':[340,28,44],'三佛齐':[288,26,44],'满者伯夷':[292,30,38],'赞吉王朝':[92,26,40],'耶路撒冷王国':[210,14,54],
+  '马穆鲁克王朝':[100,22,38],'罗姆苏丹国':[96,24,44],'布韦希王朝':[108,22,38],'萨曼王朝':[104,24,44],'图伦王朝':[98,20,44],
+  '阿格拉比德':[102,22,42],'喀喇汗王朝':[84,28,32],'伊儿汗国':[96,26,42],'奥斯罗伊尼':[106,18,42],'阿特罗帕特尼':[110,20,38],
+  '亚美尼亚':[112,22,46],'伊比利亚':[116,18,44],'希木叶尔':[114,24,42],'诺巴迪亚':[62,22,40],
+  '东哥特王国':[206,26,38],'西哥特王国':[208,24,36],'汪达尔王国':[196,22,34],'勃艮第王国':[212,28,44],
+  '盎格鲁-撒克逊':[218,22,40],'伦巴第王国':[210,26,40],'法兰克王国':[206,30,44],'法兰西王国':[214,38,50],
+  '英格兰王国':[222,30,44],'诺夫哥罗德共和国':[190,20,46],'立陶宛大公国':[204,18,48],'波兰王国':[214,34,46],
+  '匈牙利王国':[200,24,44],'保加利亚第一帝国':[206,24,44],'保加利亚第二帝国':[204,22,46],'塞尔维亚王国':[214,26,44],
+  '丹麦王国':[212,30,40],'挪威王国':[200,26,38],'瑞典王国':[204,34,48],'阿拉贡':[188,30,44],'格拉纳达':[176,26,42],
+  '马扎尔':[36,46,44],'阿瓦尔汗国':[30,34,40],'可萨汗国':[44,28,40],'西萨特拉普':[264,24,42],'朱罗王朝':[280,28,46],
+  '潘地亚':[286,26,42],'哲罗':[292,24,40],'阿努拉德普勒':[284,22,48],'波罗王朝':[306,26,48],'罗湿陀罗拘陀':[262,26,40],
+  '帕拉瓦':[272,24,42],'西遮娄其':[258,18,32],'德里苏丹国':[272,28,44],
+  '准噶尔汗国':[30,64,46],'鞑靼':[26,52,42],'察哈尔':[22,58,44],'卫拉特':[32,60,44],'叶尔羌汗国':[44,26,44],'东察合台':[40,24,42],
+  '帕竹政权':[330,26,46],'藏巴汗':[334,24,42],'和硕特汗国':[336,26,40],'朝鲜王朝':[46,34,48],'大韩帝国':[44,30,46],
+  '江户幕府':[50,30,44],'室町幕府':[52,28,42],'日本帝国':[48,40,54],'越南黎朝':[10,40,42],'西山朝':[8,36,38],
+  '法属印度支那':[14,34,48],'曼谷王朝':[320,26,40],'阿瓦王朝':[330,24,36],'东吁王朝':[334,24,40],'贡榜王朝':[328,22,32],
+  '英属缅甸':[300,20,34],'马打蓝':[286,26,36],'荷属东印度':[276,28,44],'马六甲苏丹国':[300,30,46],'柔佛':[296,26,40],
+  '英属马来':[284,20,34],'亚齐':[310,26,40],'巴赫曼尼':[292,22,34],'马拉塔联盟':[278,22,34],'迈索尔':[282,28,46],
+  '锡克帝国':[258,24,44],'奥里萨':[258,22,36],'孟加拉苏丹国':[300,26,46],'古吉拉特苏丹国':[250,24,44],'科提王国':[280,20,42],
+  '萨法维王朝':[140,24,36],'恺加王朝':[106,26,40],'克里米亚汗国':[22,40,36],'莫斯科大公国':[186,28,34],'俄罗斯沙皇国':[194,24,42],
+  '俄罗斯帝国':[196,26,44],'波兰立陶宛联邦':[212,32,44],'普鲁士王国':[216,24,36],'德意志帝国':[214,20,32],
+  '奥地利帝国':[206,20,44],'哈布斯堡君主国':[204,22,40],'卡尔马联盟':[206,30,44],'丹麦-挪威':[210,28,42],
+  '尼德兰联省':[222,30,56],'法兰西第三共和国':[208,36,52],'大不列颠':[224,28,40],'大英帝国':[222,24,34],
+  '西班牙帝国':[200,28,46],'葡萄牙王国':[188,34,44],'教皇国':[40,20,52],'那不勒斯王国':[206,26,44],'两西西里':[202,24,46],
+  '意大利王国':[196,40,50],'马林王朝':[70,18,34],'桑海帝国':[54,22,40],'英属南非':[72,20,38],'法属西非':[58,20,34],
+  '比属刚果':[66,24,40],'新西班牙':[30,34,40],'秘鲁总督区':[36,26,50],'巴西殖民地':[66,30,46],'英属北美':[46,36,48],'英法共管':[206,26,40]
+};
+
+const COLONY_OWNER = [
+  ['英属',['英国','大英帝国','大不列颠']],
+  ['法属',['法国','法兰西','法兰西王国']],
+  ['荷属',['荷兰','荷兰王国']],
+  ['比属',['比利时']],
+  ['葡属',['葡萄牙','葡萄牙王国']],
+  ['西属',['西班牙','西班牙王国']],
+  ['美属',['美国']],
+  ['澳属',['澳大利亚']]
+];
+
+function rgbOf(c){return hsl2rgb(c[0],c[1],c[2]);}
+function colorGap(a,b){const A=rgbOf(a),B=rgbOf(b);return Math.abs(A[0]-B[0])+Math.abs(A[1]-B[1])+Math.abs(A[2]-B[2]);}
+function gapTo(list,c){let m=999;for(let i=0;i<list.length;i++)m=Math.min(m,colorGap(c,list[i]));return m;}
+function familyColors(names,pal,out,used){
+  const late=[];
+  names.forEach(n=>{
+    const tint=HIST_TINT[n];
+    if(!tint){late.push(n);return;}
+    if(gapTo(used,tint)>=45){out[n]=tint;used.push(tint);return;}
+    let fixed=null;
+    [5,-5,10,-10,15,-15].some(dl=>{
+      const c=[tint[0],tint[1],Math.max(20,Math.min(66,tint[2]+dl))];
+      if(gapTo(used,c)>=40){fixed=c;return true;} return false;
+    });
+    out[n]=fixed||tint; used.push(out[n]);
+  });
+  late.forEach(n=>{
+    let best=null,bestD=-1;
+    for(let k=0;k<72;k++){
+      const step=Math.ceil(k/3), dh=(k%2?step:-step)*2, ds=[0,9,-8][k%3], dl=((k*5)%9-4)*3.1;
+      const c=[(pal[0]+dh+360)%360,Math.max(14,Math.min(64,pal[1]+ds)),Math.max(24,Math.min(60,pal[2]+dl))];
+      const d=gapTo(used,c);
+      if(d>bestD){bestD=d;best=c;}
+      if(bestD>60)break;
+    }
+    out[n]=best; used.push(best);
+  });
+}
+function bindColonies(colors){
+  COLONY_OWNER.forEach(entry=>{
+    const prefix=entry[0], aliases=entry[1]; let base=null;
+    for(let a=0;a<aliases.length;a++) if(colors[aliases[a]]){base=colors[aliases[a]];break;}
+    if(!base)return;
+    Object.keys(colors).filter(n=>n.indexOf(prefix)===0).forEach((n,i)=>{
+      colors[n]=[base[0],base[1],Math.max(22,Math.min(62,base[2]+(i%2?-7:6)))];
+    });
+  });
+}
+let HIST_COLORS={};
+function buildHistLikeColors(){
+  const groups={}, seen={};
+  const take=rs=>rs.forEach(r=>{
+    const n=r.n||r.name; if(seen[n])return; seen[n]=1;
+    (groups[r.g||r.group]=groups[r.g||r.group]||[]).push(n);
+  });
+  if(window.CHist)Object.keys(window.CHist).forEach(k=>take(window.CHist[k].regions));
+  if(window.CReal)Object.keys(window.CReal).forEach(k=>take(window.CReal[k].regions));
+  HIST_COLORS={};
+  Object.keys(groups).forEach(g=>{
+    familyColors(groups[g].sort(),(GROUPS[g]||GROUPS.EU).hsl,HIST_COLORS,[]);
+  });
+  bindColonies(HIST_COLORS);
+}
+
 function palOf(r){
   if(r.group==="AM"){if(AM_WEST[r.key])return [40,42,53];if(AM_EAST[r.key])return [66,28,43];}
   return (GROUPS[r.group]||GROUPS.EU).hsl;
@@ -188,7 +346,14 @@ function defaultRGB(r){
 }
 function hexToRgb(h){return [parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];}
 function rgbToHex(a){return "#"+a.map(v=>v.toString(16).padStart(2,"0")).join("");}
-function colorOf(r){if(overrides[r.id])return hexToRgb(overrides[r.id]);return defaultRGB(r);}
+function colorOf(r){
+  if(overrides[r.id])return hexToRgb(overrides[r.id]);
+  if(kind!=="modern"){
+    const t=HIST_COLORS[r.name];
+    if(t)return hsl2rgb(t[0],t[1],t[2]);
+  }
+  return defaultRGB(r);
+}
 
 // ── 渲染 ────────────────────────────────────────────────────────────────
 function render(){
@@ -248,18 +413,25 @@ canvas.addEventListener("wheel",e=>{
   zoomAt(e.clientX-r.left,e.clientY-r.top,e.deltaY<0?1.2:1/1.2);
 },{passive:false});
 
-let drag=null;
+let drag=null, stroke=null;
 canvas.addEventListener("pointerdown",e=>{
   canvas.setPointerCapture(e.pointerId);
-  drag={x:e.clientX,y:e.clientY,ox:view.ox,oy:view.oy,moved:false};
+  const mode=document.getElementById("mode").value;
+  if(mode==="inspect"){
+    drag={x:e.clientX,y:e.clientY,ox:view.ox,oy:view.oy,moved:false};
+  }else{
+    pushUndo(); stroke=true; paintAtEvent(e);
+  }
 });
 canvas.addEventListener("pointermove",e=>{
+  if(stroke){paintAtEvent(e);return;}
   if(!drag)return;
   const dx=e.clientX-drag.x, dy=e.clientY-drag.y;
   if(Math.abs(dx)+Math.abs(dy)>4)drag.moved=true;
   if(drag.moved){view.ox=drag.ox+dx;view.oy=drag.oy+dy;render();}
 });
 canvas.addEventListener("pointerup",e=>{
+  if(stroke){stroke=false;return;}
   if(drag&&!drag.moved) handleClick(e);
   drag=null;
 });
@@ -269,14 +441,20 @@ function worldFromEvent(e){
   const px=e.clientX-r.left, py=e.clientY-r.top;
   return [(px-view.ox)/view.scale,(py-view.oy)/view.scale];
 }
+function paintAtEvent(e){
+  const [wx,wy]=worldFromEvent(e);
+  const x=Math.floor(wx), y=Math.floor(wy);
+  if(x<0||x>=COLS||y<0||y>=ROWS)return;
+  const mode=document.getElementById("mode").value;
+  const next=mode==="sea"?0:mode==="void"?VOID:selected;
+  if(next!==0&&next!==VOID&&!byId[next])return;
+  paintAt(x,y,next);
+}
 function handleClick(e){
   const [wx,wy]=worldFromEvent(e);
   const x=Math.floor(wx), y=Math.floor(wy);
   if(x<0||x>=COLS||y<0||y>=ROWS)return;
-  const i=y*COLS+x, mode=document.getElementById("mode").value;
-  if(mode==="inspect"){select(ids[i]);return;}
-  const next=mode==="sea"?0:mode==="void"?VOID:selected;
-  if(next===0||next===VOID||byId[next]) paintCell(i,next);
+  select(ids[y*COLS+x]);
 }
 
 // ── 列表 / 选择 ──────────────────────────────────────────────────────────
@@ -322,6 +500,11 @@ function renderInspector(){
       <div class="meta">锚点：${r.lon}, ${r.lat} · ${r.cells} 格 · ${r.km2} km²</div>
       <div style="margin-top:6px"><button id="fAnchor" type="button">按现有格子重算锚点</button></div>
     </div>`;
+  document.getElementById("fName").onfocus=pushUndo;
+  document.getElementById("fFull").onfocus=pushUndo;
+  document.getElementById("fSeat").onfocus=pushUndo;
+  document.getElementById("fGroup").onfocus=pushUndo;
+  document.getElementById("fColor").onfocus=pushUndo;
   document.getElementById("fName").oninput=e=>{r.name=e.target.value;renderList();render();};
   document.getElementById("fFull").oninput=e=>{r.full=e.target.value;};
   document.getElementById("fSeat").oninput=e=>{r.seat=e.target.value;renderList();};
@@ -331,19 +514,41 @@ function renderInspector(){
   document.getElementById("fAnchor").onclick=()=>{recalcAnchor(r);render();renderInspector();};
 }
 
+// ── 历史栈（撤销 / 恢复）─────────────────────────────────────────────────
+function snapshot(){return {ids:Array.from(ids),regions:JSON.parse(JSON.stringify(regions)),selected,overrides:{...overrides}};}
+function pushUndo(){undoStack.push(snapshot());if(undoStack.length>60)undoStack.shift();redoStack=[];}
+function reindex(){Object.keys(byId).forEach(k=>delete byId[k]);regions.forEach(r=>byId[r.id]=r);}
+function restore(s){
+  ids=Uint8Array.from(s.ids);
+  regions=JSON.parse(JSON.stringify(s.regions));
+  overrides={...s.overrides}; selected=s.selected; reindex();
+  render();renderList();renderInspector();
+}
+function undo(){if(!undoStack.length)return;redoStack.push(snapshot());restore(undoStack.pop());}
+function redo(){if(!redoStack.length)return;undoStack.push(snapshot());restore(redoStack.pop());}
+
 // ── 画笔 / 增删 ─────────────────────────────────────────────────────────
-function paintCell(i,next){
+function applyCell(i,next){
   const old=ids[i];
   if(old===next)return;
   if(old>0&&old!==VOID&&byId[old])byId[old].cells--;
   if(next>0&&next!==VOID&&byId[next])byId[next].cells++;
   ids[i]=next;
+}
+function paintAt(x,y,next){
+  const size=+document.getElementById("brush").value, rad=Math.floor(size/2);
+  for(let dy=-rad;dy<=rad;dy++)for(let dx=-rad;dx<=rad;dx++){
+    const xx=x+dx, yy=y+dy;
+    if(xx<0||xx>=COLS||yy<0||yy>=ROWS)continue;
+    applyCell(yy*COLS+xx,next);
+  }
   render();renderList();
   const r=byId[selected];
   document.getElementById("foot").textContent=r?`已选：${r.name}（${r.group} · ${r.cells} 格）`:"";
 }
 function maxId(){return regions.reduce((m,r)=>Math.max(m,r.id),0);}
 function addRegion(){
+  pushUndo();
   const id=maxId()+1;
   const r={id,key:"",name:"新文明",full:"",seat:"",group:"EU",lon:30,lat:30,cells:0,km2:0,alias:[]};
   regions.push(r); byId[id]=r;
@@ -354,6 +559,7 @@ function addRegion(){
 function deleteRegion(){
   const r=byId[selected]; if(!r)return;
   if(!confirm(`删除「${r.name}」？其格子将变回无国陆地。`))return;
+  pushUndo();
   for(let i=0;i<ids.length;i++)if(ids[i]===r.id)ids[i]=VOID;
   regions=regions.filter(x=>x.id!==r.id); delete byId[r.id];
   selected=0; render();renderList();renderInspector();
@@ -436,6 +642,7 @@ document.getElementById("fileImport").onchange=e=>{
     const bin=atob(p.gridBase64); ids=new Uint8Array(bin.length);
     for(let i=0;i<bin.length;i++)ids[i]=bin.charCodeAt(i);
     regions=p.regions; overrides=p.overrides||{};
+    undoStack=[]; redoStack=[];
     Object.keys(byId).forEach(k=>delete byId[k]);
     regions.forEach(r=>byId[r.id]=r);
     if(p.kind&&p.slot){kind=p.kind;slot=p.slot;fillSlotSelect();}
@@ -449,6 +656,13 @@ document.getElementById("btnReset").onclick=()=>{
 };
 document.getElementById("btnAdd").onclick=addRegion;
 document.getElementById("btnDelete").onclick=deleteRegion;
+document.getElementById("btnUndo").onclick=undo;
+document.getElementById("btnRedo").onclick=redo;
+document.addEventListener("keydown",e=>{
+  if(e.target.tagName==="INPUT"||e.target.tagName==="TEXTAREA"||e.target.tagName==="SELECT")return;
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"&&!e.shiftKey){e.preventDefault();undo();}
+  else if((e.ctrlKey||e.metaKey)&&(e.key.toLowerCase()==="y"||(e.key.toLowerCase()==="z"&&e.shiftKey))){e.preventDefault();redo();}
+});
 document.getElementById("zoomIn").onclick=()=>{const r=canvas.getBoundingClientRect();zoomAt(r.width/2,r.height/2,1.3);};
 document.getElementById("zoomOut").onclick=()=>{const r=canvas.getBoundingClientRect();zoomAt(r.width/2,r.height/2,1/1.3);};
 document.getElementById("zoomFit").onclick=()=>{fitView();render();};
@@ -456,6 +670,7 @@ document.getElementById("q").oninput=renderList;
 document.getElementById("toggleLabel").onchange=render;
 
 fillSlotSelect();
+buildHistLikeColors();
 let initK="modern", initV="modern";
 const hm=/^#slot=([^|]+)\|(.+)$/.exec(location.hash);
 if(hm){initK=hm[1];initV=hm[2];}
