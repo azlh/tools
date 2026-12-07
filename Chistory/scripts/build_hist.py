@@ -855,6 +855,13 @@ def main():
             colored = sum(r["cells"] for r in data["19"]["regions"])
             print("  %3d 世纪: %2d 个国, 着色 %6d 格" % (c, data["19"]["n"], colored))
             continue
+        if c == 18:
+            # 1735 前后断面：现代国界几何真实轮廓 + 手绘叠加，见 hist1735.py
+            import hist1735
+            data["18"] = hist1735.build(land)
+            colored = sum(r["cells"] for r in data["18"]["regions"])
+            print("  %3d 世纪: %2d 个国, 着色 %6d 格" % (c, data["18"]["n"], colored))
+            continue
         grid, slots = rasterize(C[c], land)
         holes = int((land & (grid == 0)).sum())
         if holes:
