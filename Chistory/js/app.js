@@ -112,7 +112,7 @@
   function isDiverged(c) { return MODE === 'C' && c >= C_DIVERGE; }
 
   // 这一世纪该画哪张图：21 世纪在真实时空用当代政区图、在 C 时空用区域图；
-  // C 时空 14 世纪起分岔，留空；20 世纪在真实时空用 1960 年的政区图；
+  // C 时空 14 世纪起分岔，留空；20 世纪在真实时空用 1945 年前后的政区图；
   // 其余世纪用 js/hist.js 的历史图，没有就是空白图版。
   function realTable(c) { return (MODE === 'R' && window.CReal) ? window.CReal[String(c)] : null; }
 
@@ -1005,7 +1005,7 @@
       (mk.indexOf('hist:') === 0
         ? '<dt>图版</dt><dd>' + centName(state.c) + ' · 示意疆域</dd>'
         : (mk.indexOf('real:') === 0
-          ? '<dt>图版</dt><dd>' + (state.c === 21 ? '当代政区' : '1960 年前后 · 政区示意') + '</dd>'
+          ? '<dt>图版</dt><dd>' + (state.c === 21 ? '当代政区' : '1945 年前后 · 政区示意') + '</dd>'
           : (hasMap() ? '' : '<dt>图版</dt><dd>本世纪无图；已绘：前 21 — 前 1、1 — 20 世纪与当代政区</dd>')));
     document.getElementById('rCount').textContent = evs.length;
 

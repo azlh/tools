@@ -2,7 +2,7 @@
 """
 Chistory 真实时空的现代政区图
 把 Natural Earth 的国界逐国栅格化成 0.5° 网格，再按两张"国家 → 政权"表着色：
-  20 世纪（取 1960 年前后）与 21 世纪（当代）。
+  20 世纪（取 1945 年前后，二战后早期去殖民断面）与 21 世纪（当代）。
 输出 js/real.js，结构与 js/hist.js 的世纪表相同。
 
 用法： python scripts/build_real.py
@@ -197,61 +197,81 @@ CN = {
 
 SKIP = set(k for k, v in CN.items() if v is None)
 
-# ---------------------------------------------------------------- 1960 年政权
-# 只列与当代不同名、或被殖民/被合并的地方；未列者沿用当代主权名。
-N1960 = {
-    # 苏联
+# ---------------------------------------------------------------- 1945 年前后政权
+# 二战结束、早期去殖民断面（1945—1949 前后）：只列与当代主权名不同、
+# 或仍在宗主国/占领军名下的地方；未列者沿用当代主权名。
+N1945 = {
+    # 苏联（十五个加盟共和国）
     "Russia": "苏联", "Ukraine": "苏联", "Belarus": "苏联", "Moldova": "苏联",
     "Estonia": "苏联", "Latvia": "苏联", "Lithuania": "苏联", "Georgia": "苏联",
     "Armenia": "苏联", "Azerbaijan": "苏联", "Kazakhstan": "苏联",
     "Uzbekistan": "苏联", "Turkmenistan": "苏联", "Tajikistan": "苏联",
     "Kyrgyzstan": "苏联",
-    # 欧洲
+    # 欧洲：战后占领区与联合政权
+    "Germany": "盟国占领德国", "Austria": "盟国占领奥地利",
     "Czechia": "捷克斯洛伐克", "Slovakia": "捷克斯洛伐克",
     "Serbia": "南斯拉夫", "Croatia": "南斯拉夫", "Slovenia": "南斯拉夫",
     "Bosnia and Herz.": "南斯拉夫", "Montenegro": "南斯拉夫",
     "Macedonia": "南斯拉夫", "Kosovo": "南斯拉夫",
-    "Malta": "英国", "Cyprus": "塞浦路斯",
-    "Algeria": "法国",
-    # 亚洲
-    "Bangladesh": "巴基斯坦", "Sri Lanka": "锡兰", "Palestine": "约旦",
-    "United Arab Emirates": "英国", "Singapore": "英国", "Brunei": "英国",
-    "Timor-Leste": "葡萄牙", "Hong Kong": "中国", "Macao": "中国",
-    "Malaysia": "马来亚", "Kuwait": "科威特",
-    # 非洲
-    "Benin": "达荷美", "Burkina Faso": "上沃尔特", "Tanzania": "英国",
-    "Zambia": "英国", "Zimbabwe": "英国", "Malawi": "英国", "Kenya": "英国",
-    "Uganda": "英国", "Gambia": "英国", "Sierra Leone": "英国",
-    "Botswana": "英国", "Lesotho": "英国", "eSwatini": "英国",
-    "Mauritius": "英国", "Seychelles": "英国", "Nigeria": "尼日利亚",
-    "Rwanda": "比利时", "Burundi": "比利时", "Somalia": "索马里",
-    "Somaliland": "索马里", "Djibouti": "法国", "Namibia": "南非",
-    "Eritrea": "埃塞俄比亚", "S. Sudan": "苏丹", "W. Sahara": "西班牙",
-    "Eq. Guinea": "西班牙", "Cabo Verde": "葡萄牙", "Guinea-Bissau": "葡萄牙",
-    "São Tomé and Principe": "葡萄牙", "Angola": "葡萄牙",
-    "Mozambique": "葡萄牙", "Comoros": "法国",
-    # 美洲与太平洋
+    "Malta": "英国", "Cyprus": "英国", "N. Cyprus": "英国",
+    # 东亚：日本被盟军占领，朝鲜半岛以三八线分占
+    "Japan": "盟国占领日本", "North Korea": "苏占朝鲜", "South Korea": "美占朝鲜",
+    # 南亚与东南亚：英属印度、法属印度支那、荷属东印度仍在
+    "India": "英国", "Pakistan": "英国", "Bangladesh": "英国", "Sri Lanka": "英国",
+    "Siachen Glacier": "英国",
+    "Myanmar": "英国", "Bhutan": "英国",
+    "Malaysia": "英国", "Singapore": "英国", "Brunei": "英国",
+    "Indonesia": "荷兰",
+    "Vietnam": "法国", "Laos": "法国", "Cambodia": "法国",
+    # 西亚：海湾诸邦为英国保护国，巴勒斯坦为英国托管
+    "Kuwait": "英国", "Bahrain": "英国", "Qatar": "英国", "United Arab Emirates": "英国",
+    "Palestine": "约旦",
+    "Hong Kong": "英国", "Macao": "葡萄牙", "Timor-Leste": "葡萄牙",
+    # 北非与西非：法属殖民地/保护国
+    "Morocco": "法国", "Algeria": "法国", "Tunisia": "法国", "Libya": "英国",
+    "Senegal": "法国", "Mauritania": "法国", "Mali": "法国", "Niger": "法国",
+    "Chad": "法国", "Burkina Faso": "法国", "Guinea": "法国", "Côte d'Ivoire": "法国",
+    "Benin": "法国", "Togo": "法国", "Cameroon": "法国", "Central African Rep.": "法国",
+    "Gabon": "法国", "Congo": "法国", "Madagascar": "法国", "Comoros": "法国",
+    "Djibouti": "法国",
+    # 比属刚果
+    "Dem. Rep. Congo": "比利时", "Rwanda": "比利时", "Burundi": "比利时",
+    # 英属非洲
+    "Nigeria": "英国", "Ghana": "英国", "Gambia": "英国", "Sierra Leone": "英国",
+    "Kenya": "英国", "Uganda": "英国", "Tanzania": "英国", "Malawi": "英国",
+    "Zambia": "英国", "Zimbabwe": "英国", "Botswana": "英国", "Lesotho": "英国",
+    "eSwatini": "英国", "Mauritius": "英国", "Seychelles": "英国",
+    "Somalia": "英国", "Somaliland": "英国", "Sudan": "英国", "S. Sudan": "英国",
+    # 葡属、西属非洲
+    "Angola": "葡萄牙", "Mozambique": "葡萄牙", "Guinea-Bissau": "葡萄牙",
+    "Cabo Verde": "葡萄牙", "São Tomé and Principe": "葡萄牙",
+    "Eq. Guinea": "西班牙", "W. Sahara": "西班牙",
+    # 南非委任统治西南非洲；厄立特里亚为英国军管
+    "Namibia": "南非", "Eritrea": "英国",
+    # 美洲与太平洋殖民地
     "Guyana": "英国", "Belize": "英国", "Jamaica": "英国",
     "Trinidad and Tobago": "英国", "Barbados": "英国", "Bahamas": "英国",
     "Falkland Is.": "英国", "Suriname": "荷兰",
     "Papua New Guinea": "澳大利亚", "Fiji": "英国", "Solomon Is.": "英国",
     "Vanuatu": "英法共管", "Samoa": "新西兰", "Tonga": "英国",
     "Kiribati": "英国", "Nauru": "澳大利亚", "Micronesia": "美国",
-    "Marshall Is.": "美国", "Palau": "美国", "New Caledonia": "法国",
-    "Fr. Polynesia": "法国", "Wallis and Futuna Is.": "法国",
+    "Marshall Is.": "美国", "Palau": "美国",
+    "New Caledonia": "法国", "Fr. Polynesia": "法国", "Wallis and Futuna Is.": "法国",
     "Cook Is.": "新西兰", "Niue": "新西兰", "Norfolk Island": "澳大利亚",
-    "Pitcairn Is.": "英国", "Guernsey": "英国", "Jersey": "英国",
-    "Isle of Man": "英国",
+    "Pitcairn Is.": "英国",
 }
 
-NOTE1960 = {
-    "德国": "东西两德分治，柏林为界",
-    "越南": "以北纬十七度线分治",
-    "也门": "北也门与南阿拉伯并存",
-    "马来亚": "含英属北婆罗洲与新加坡",
-    "中国": "含台港澳，未统一记述",
+NOTE1945 = {
+    "盟国占领德国": "苏美英法四国分区占领，1949 年分立两德",
+    "盟国占领奥地利": "四国分区占领，1955 年恢复独立",
+    "盟国占领日本": "盟军单独占领，1952 年和约生效",
+    "苏占朝鲜": "三八线以北，苏军受降",
+    "美占朝鲜": "三八线以南，美军受降",
+    "英国": "本土与殖民地（含英属印度、非洲、东南亚）",
+    "法国": "本土与法属殖民地（含北非、西非、印度支那）",
     "苏联": "十五个加盟共和国",
-    "阿拉伯联合共和国" : "",
+    "中国": "中华民国，抗战胜利后",
+    "荷兰": "本土与荷属东印度",
 }
 
 # 标签锚点：跨洲属地会把中位数拉到殖民地
@@ -263,6 +283,8 @@ LABEL_AT = {
     # 比利时本土很小，最大连通块在刚果，标签会被拽到赤道
     "比利时": (4.35, 50.85), "俄罗斯": (37.6, 55.75),
     "中国": (104.0, 35.0), "日本": (138.0, 36.0), "蒙古": (103.0, 46.5),
+    "盟国占领德国": (10.0, 51.0), "盟国占领奥地利": (14.0, 47.0),
+    "盟国占领日本": (138.0, 36.0), "苏占朝鲜": (127.0, 40.5), "美占朝鲜": (127.0, 36.0),
 }
 
 # 大区归属：按国名硬编，不靠经纬度猜。经纬度兜底（classify）只用于表里没有的新国名。
@@ -280,6 +302,7 @@ GROUP = {
     "克罗地亚": "EU", "斯洛文尼亚": "EU", "波黑": "EU", "黑山": "EU",
     "北马其顿": "EU", "南斯拉夫": "EU", "科索沃": "EU", "意大利": "EU",
     "西班牙": "EU", "葡萄牙": "EU", "塞浦路斯": "EU", "马耳他": "EU",
+    "盟国占领德国": "EU", "盟国占领奥地利": "EU",
     # 天方（西亚北非）
     "土耳其": "ME", "叙利亚": "ME", "黎巴嫩": "ME", "以色列": "ME",
     "巴勒斯坦": "ME", "约旦": "ME", "伊拉克": "ME", "伊朗": "ME",
@@ -308,6 +331,7 @@ GROUP = {
     "塔吉克斯坦": "SA", "吉尔吉斯": "SA", "马尔代夫": "SA",
     # 东亚
     "中国": "EA", "蒙古": "EA", "朝鲜": "EA", "韩国": "EA", "日本": "EA",
+    "盟国占领日本": "EA", "苏占朝鲜": "EA", "美占朝鲜": "EA",
     # 东南亚与大洋洲
     "越南": "SE", "老挝": "SE", "柬埔寨": "SE", "泰国": "SE", "缅甸": "SE",
     "马来西亚": "SE", "马来亚": "SE", "新加坡": "SE", "印尼": "SE",
@@ -466,14 +490,12 @@ def main():
             if s in LABEL_AT:
                 lon, lat = LABEL_AT[s]
             km2 = float(cell_km2[[p[0] for p in cells]].sum())
-            if s == "越南" and century == 20:
-                full = "以北纬十七度线分治"
-            elif s in ("英国", "法国", "葡萄牙", "西班牙", "荷兰", "比利时") and len(cells) > 400:
+            if s in ("英国", "法国", "葡萄牙", "西班牙", "荷兰", "比利时") and len(cells) > 400:
                 full = "本土与殖民地"
             elif s in ("苏联", "美国", "中国"):
-                full = NOTE1960.get(s, "独立国") if century == 20 else "独立国"
+                full = NOTE1945.get(s, "独立国") if century == 20 else "独立国"
             else:
-                full = "独立国"
+                full = NOTE1945.get(s, "独立国") if century == 20 else "独立国"
             regions.append({
                 "id": sid[s], "n": s, "g": group_of(s, lon, lat), "s": "",
                 "f": full, "lon": lon, "lat": lat,
@@ -492,7 +514,7 @@ def main():
         return {"n": len(order), "rle": ",".join(rle), "regions": regions}
 
     m21 = emit_map(lambda n: CN.get(n), 21)
-    m20 = emit_map(lambda n: N1960.get(n) or CN.get(n), 20)
+    m20 = emit_map(lambda n: N1945.get(n) or CN.get(n), 20)
 
     js = ("// 由 scripts/build_real.py 生成，请勿手工编辑\n"
           "window.CReal = %s;\n" % json.dumps({"20": m20, "21": m21}, ensure_ascii=False,
