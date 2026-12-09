@@ -36,6 +36,7 @@
   var MODERN = { ids: decodeB64(window.CData), regions: window.CRegions || [] };
 
   // 编辑器（map-editor.html）推送的临时预览快照：覆盖对应时间点，不落盘
+  var CUSTOM_C = {};           // 编辑器新建的平行时空断面（C 22 起），键为内部世纪
   function idsToRle(a) {
     var out = [], prev = a[0], cnt = 1;
     for (var i = 1; i < a.length; i++) {
@@ -44,12 +45,33 @@
     out.push(prev + ":" + cnt);
     return out.join(",");
   }
+  function tableFromEntry(entry) {
+    var regions = entry.regions.map(function (r) {
+      var o = { id: r.id, n: r.name, g: r.group, s: r.seat, f: r.full, lon: r.lon, lat: r.lat, cells: r.cells, km2: r.km2 };
+      if (r.alias && r.alias.length) o.a = r.alias;
+      return o;
+    });
+    return { n: regions.length, rle: idsToRle(decodeB64(entry.gridBase64)), regions: regions };
+  }
+  (function applyEditorCustom() {
+    var raw = null;
+    try { raw = localStorage.getItem('chistory.editor.custom'); } catch (e) { return; }
+    if (!raw) return;
+    var p; try { p = JSON.parse(raw); } catch (e) { return; }
+    if (p.hist) Object.keys(p.hist).forEach(function (k) {
+      if (window.CHist) window.CHist[k] = tableFromEntry(p.hist[k]);
+    });
+    if (p.c) Object.keys(p.c).forEach(function (k) { CUSTOM_C[k] = tableFromEntry(p.c[k]); });
+    (p.delHist || []).forEach(function (k) { if (window.CHist) delete window.CHist[k]; });
+    (p.delC || []).forEach(function (k) { delete CUSTOM_C[k]; });
+  })();
   (function applyEditorOverride() {
     var raw = null;
     try { raw = localStorage.getItem('chistory.editor.override'); } catch (e) { return; }
     if (!raw) return;
     var p; try { p = JSON.parse(raw); } catch (e) { return; }
     if (!p || !p.kind) return;
+    if (p.kind === 'c') { CUSTOM_C[p.slot] = tableFromEntry({ gridBase64: p.gridBase64, regions: p.regions }); return; }
     var bytes = decodeB64(p.gridBase64);
     if (p.kind === 'modern') {
       MODERN.ids = bytes;
@@ -59,12 +81,7 @@
     } else {
       var tbl = p.kind === 'hist' ? window.CHist : window.CReal;
       if (!tbl) return;
-      var regions = p.regions.map(function (r) {
-        var o = { id: r.id, n: r.name, g: r.group, s: r.seat, f: r.full, lon: r.lon, lat: r.lat, cells: r.cells, km2: r.km2 };
-        if (r.alias && r.alias.length) o.a = r.alias;
-        return o;
-      });
-      tbl[p.slot] = { n: regions.length, rle: idsToRle(bytes), regions: regions };
+      tbl[p.slot] = tableFromEntry({ gridBase64: p.gridBase64, regions: p.regions });
     }
   })();
   var ids = MODERN.ids;
@@ -116,7 +133,7 @@
   // 两条时空：R = 真实时空；C = 平行时空，以共和元年（前 841 年）为 C 0 世纪
   // C 纪元与公元的世纪差 8（公元前后）/ 7（公元后）：前 8 世纪 = C 0，1 世纪 = C 8，21 世纪 = C 28
   var MODE = 'C';
-  var C_DIVERGE = 14;          // C 时空自第 14 世纪起与真实时空分岔，此后留空
+  var C_DIVERGE = 15;          // C 21 世纪（内部第 14 世纪）仍与真实时空同图，C 22 起分岔
   var HAS_MAP_C = 21;          // 区域图只画在 C 时空的 21 世纪（即 C 28 世纪）
 
   function cYear(c) { return c < 0 ? c + 8 : c + 7; }
@@ -145,13 +162,13 @@
   function isDiverged(c) { return MODE === 'C' && c >= C_DIVERGE; }
 
   // 这一世纪该画哪张图：21 世纪在真实时空用当代政区图、在 C 时空用区域图；
-  // C 时空 14 世纪起分岔，留空；20 世纪在真实时空用 1945 年前后的政区图；
+  // C 时空 21 世纪（内部 14 世纪）仍与真实时空同图，C 22 起分岔，留空；20 世纪在真实时空用 1945 年前后的政区图；
   // 其余世纪用 js/hist.js 的历史图，没有就是空白图版。
   function realTable(c) { return (MODE === 'R' && window.CReal) ? window.CReal[String(c)] : null; }
 
   function mapKey() {
     if (state.c === HAS_MAP_C) return MODE === 'C' ? 'modern' : 'real:21';
-    if (isDiverged(state.c)) return 'blank';
+    if (isDiverged(state.c)) return CUSTOM_C[String(state.c)] ? 'c:' + state.c : 'blank';
     if (realTable(state.c)) return 'real:' + state.c;
     var h = window.CHist && window.CHist[String(state.c)];
     if (h) return 'hist:' + state.c;
@@ -463,6 +480,7 @@
     }
     Object.keys(window.CHist || {}).forEach(function (c) { take(window.CHist[c].regions); });
     Object.keys(window.CReal || {}).forEach(function (c) { take(window.CReal[c].regions); });
+    Object.keys(CUSTOM_C).forEach(function (c) { take(CUSTOM_C[c].regions); });
     Object.keys(groups).forEach(function (g) {
       var pal = (groupByKey[g] || GROUPS[0]).hsl;
       familyColors(groups[g].sort(), pal, HIST_COLORS, []);
@@ -728,7 +746,7 @@
     if (MODE === 'C') {
       line1 = 'C ' + cYear(state.c) + ' 世纪 · 图版未开';
       line2 = isDiverged(state.c)
-        ? 'C 时空自 14 世纪起分岔，此后的图尚未绘制'
+        ? 'C 时空自 C 22 世纪（即 15 世纪）起与真实时空分岔，此后的图尚未绘制'
         : '这一世纪的图尚未绘制';
     } else {
       line1 = centName(state.c) + ' · 图版未开';
@@ -991,7 +1009,7 @@
       var ph = document.createElement('li');
       ph.className = 'ph';
       ph.textContent = isDiverged(c)
-        ? 'C 时空自 14 世纪起与真实时空分岔，这一世纪的内容留空。'
+        ? 'C 时空自 C 22 世纪（即 15 世纪）起与真实时空分岔，这一世纪的内容留空。'
         : '这一世纪还没有录入纪事。';
       ul.appendChild(ph);
     }
@@ -1181,6 +1199,8 @@
       ids = new Uint8Array(COLS * ROWS); REGIONS = []; indexRegions(); buildColors();
     } else if (key.indexOf('real:') === 0) {
       applyReal(+key.slice(5));
+    } else if (key.indexOf('c:') === 0) {
+      applyTable(CUSTOM_C[key.slice(2)], false);
     } else {
       applyHistorical(+key.slice(5));
     }

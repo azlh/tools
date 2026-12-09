@@ -19,6 +19,9 @@
   .search{padding:10px;border-bottom:1px solid var(--line)}
   .search input,.search select{width:100%;background:var(--input);border:1px solid var(--line);color:var(--text);padding:7px 9px;border-radius:6px}
   .search label{display:block;color:var(--muted);font-size:12px;margin:8px 0 4px}
+  .slot-row{display:flex;gap:6px;align-items:center}
+  .slot-row select{flex:1;min-width:0}
+  .slot-row button{padding:6px 10px}
   .list{flex:1;overflow-y:auto;padding:6px}
   .chip{display:flex;align-items:center;gap:9px;padding:6px 8px;border-radius:6px;cursor:pointer}
   .chip:hover{background:#1d2e3a}
@@ -59,7 +62,11 @@
   <aside>
     <div class="search">
       <label>时间点</label>
-      <select id="slotSelect"></select>
+      <div class="slot-row">
+        <select id="slotSelect"></select>
+        <button id="btnNewSlot" title="新建时间点">＋</button>
+        <button id="btnDelSlot" class="danger" title="删除时间点">−</button>
+      </div>
       <label>搜索</label>
       <input id="q" placeholder="名称 / 中心 / 描述…" />
     </div>
@@ -155,11 +162,38 @@ function encodeRLE(a){const out=[];let prev=a[0],cnt=1;for(let i=1;i<a.length;i+
 function normModern(r){return {id:r.id,key:r.key,name:r.name,full:r.full,seat:r.seat,group:r.group,lon:r.lon,lat:r.lat,cells:r.cells,km2:r.km2,alias:[]};}
 function normHist(r){return {id:r.id,key:r.n,name:r.n,full:r.f,seat:r.s,group:r.g,lon:r.lon,lat:r.lat,cells:r.cells,km2:r.km2,alias:r.a||[]};}
 
+// ── 自定义时间点（存 localStorage，随预览一起生效）──────────────────────
+// hist: 真实时空新增/覆盖的世纪断面；c: 平行时空（C22 起）断面；delHist/delC: 删除记录
+let custom={hist:{},c:{},delHist:[],delC:[]};
+function loadCustom(){
+  try{
+    const raw=localStorage.getItem("chistory.editor.custom");
+    if(raw){const p=JSON.parse(raw);custom={hist:p.hist||{},c:p.c||{},delHist:p.delHist||[],delC:p.delC||[]};}
+  }catch(e){custom={hist:{},c:{},delHist:[],delC:[]};}
+}
+function saveCustom(){
+  try{localStorage.setItem("chistory.editor.custom",JSON.stringify(custom));}catch(e){}
+}
+function histBaseKeys(){
+  const ks=window.CHist?Object.keys(window.CHist):[];
+  return ks.filter(k=>custom.delHist.indexOf(k)<0).sort((a,b)=>+a-+b);
+}
+function cCustomKeys(){return Object.keys(custom.c).filter(k=>custom.delC.indexOf(k)<0).sort((a,b)=>+a-+b);}
+function realKeys(){return window.CReal?Object.keys(window.CReal):[];}
+function cLabel(k){return "C"+(+k+7);}
+
 function slotLabel(k){
   if(k==="modern") return "C28 · 现代区域图（data.js）";
   const c=+k;
   if(window.CReal && window.CReal[k]) return k==="20"?"真实时空 · 20 世纪 1945 断面（real.js）":"真实时空 · 21 世纪当代政区（real.js）";
   return "历史世纪 · "+(c<0?"前 "+(-c)+" 世纪":c+" 世纪")+"（hist.js）";
+}
+function fullLabel(k,s){
+  if(s==="c") return "平行时空 · "+cLabel(k)+" 世纪（内部第 "+k+" 世纪）";
+  if(s==="modern") return slotLabel("modern");
+  if(s==="real") return slotLabel(k);
+  const c=+k, base="历史世纪 · "+(c<0?"前 "+(-c)+" 世纪":c+" 世纪");
+  return base+(custom.hist[k]?"（自定义）":"（hist.js）");
 }
 
 function loadSlot(kind_, slot_){
@@ -169,6 +203,14 @@ function loadSlot(kind_, slot_){
   if(kind==="modern"){
     ids=Uint8Array.from(decodeB64(window.CData));
     regions=window.CRegions.map(normModern);
+  }else if(kind==="c"){
+    const e=custom.c[slot_];
+    ids=e?Uint8Array.from(decodeB64(e.gridBase64)):new Uint8Array(COLS*ROWS);
+    regions=e?JSON.parse(JSON.stringify(e.regions)):[];
+  }else if(kind==="hist" && custom.hist[slot_]){
+    const e=custom.hist[slot_];
+    ids=Uint8Array.from(decodeB64(e.gridBase64));
+    regions=JSON.parse(JSON.stringify(e.regions));
   }else{
     const tbl=kind==="hist"?window.CHist:window.CReal;
     const h=tbl[slot_];
@@ -177,7 +219,7 @@ function loadSlot(kind_, slot_){
   }
   regions.forEach(r=>byId[r.id]=r);
   fitView(); render(); renderList(); renderInspector();
-  document.getElementById("foot").textContent=`已载入：${slotLabel(slot)} · ${regions.length} 个文明`;
+  document.getElementById("foot").textContent=`已载入：${fullLabel(slot,kind)} · ${regions.length} 个文明`;
 }
 
 // ── 颜色 ────────────────────────────────────────────────────────────────
@@ -327,6 +369,8 @@ function buildHistLikeColors(){
   });
   if(window.CHist)Object.keys(window.CHist).forEach(k=>take(window.CHist[k].regions));
   if(window.CReal)Object.keys(window.CReal).forEach(k=>take(window.CReal[k].regions));
+  Object.keys(custom.c).forEach(k=>take(custom.c[k].regions||[]));
+  Object.keys(custom.hist).forEach(k=>take(custom.hist[k].regions||[]));
   HIST_COLORS={};
   Object.keys(groups).forEach(g=>{
     familyColors(groups[g].sort(),(GROUPS[g]||GROUPS.EU).hsl,HIST_COLORS,[]);
@@ -498,21 +542,42 @@ function renderInspector(){
     <div class="field"><label>颜色</label>
       <div class="color-row">
         <input type="color" id="fColor" value="${c}" />
-        <button id="fColorReset" type="button">恢复默认色</button>
+        <input type="text" id="fHex" value="${c}" maxlength="7" spellcheck="false" placeholder="#rrggbb" style="flex:1;font-family:Consolas,monospace" />
       </div>
+      <div class="meta">可直接输入 #颜色代码，回车或失焦生效</div>
       <div class="meta">锚点：${r.lon}, ${r.lat} · ${r.cells} 格 · ${r.km2} km²</div>
-      <div style="margin-top:6px"><button id="fAnchor" type="button">按现有格子重算锚点</button></div>
+      <div style="margin-top:6px"><button id="fColorReset" type="button">恢复默认色</button> <button id="fAnchor" type="button">重算锚点</button></div>
     </div>`;
   document.getElementById("fName").onfocus=pushUndo;
   document.getElementById("fFull").onfocus=pushUndo;
   document.getElementById("fSeat").onfocus=pushUndo;
   document.getElementById("fGroup").onfocus=pushUndo;
   document.getElementById("fColor").onfocus=pushUndo;
+  document.getElementById("fHex").onfocus=pushUndo;
   document.getElementById("fName").oninput=e=>{r.name=e.target.value;renderList();render();};
   document.getElementById("fFull").oninput=e=>{r.full=e.target.value;};
   document.getElementById("fSeat").oninput=e=>{r.seat=e.target.value;renderList();};
   document.getElementById("fGroup").onchange=e=>{r.group=e.target.value;render();};
-  document.getElementById("fColor").oninput=e=>{overrides[r.id]=e.target.value;render();};
+  document.getElementById("fColor").oninput=e=>{applyHex(e.target.value);};
+  const hexEl=document.getElementById("fHex");
+  function normHex(v){
+    v=String(v||"").trim();
+    if(!v)return null;
+    if(v[0]!=="#")v="#"+v;
+    if(/^#[0-9a-fA-F]{3}$/.test(v))v="#"+v.slice(1).split("").map(ch=>ch+ch).join("");
+    return /^#[0-9a-fA-F]{6}$/.test(v)?v.toLowerCase():null;
+  }
+  function applyHex(v){
+    const h=normHex(v); if(!h)return false;
+    overrides[r.id]=h; render(); renderList();
+    const pick=document.getElementById("fColor"), txt=document.getElementById("fHex");
+    if(pick)pick.value=h; if(txt)txt.value=h;
+    return true;
+  }
+  hexEl.onchange=e=>{
+    if(!applyHex(e.target.value)){e.target.value=rgbToHex(colorOf(r));alert("颜色代码格式应为 #rrggbb 或 #rgb");}
+  };
+  hexEl.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();hexEl.blur();}};
   document.getElementById("fColorReset").onclick=()=>{delete overrides[r.id];renderInspector();render();};
   document.getElementById("fAnchor").onclick=()=>{recalcAnchor(r);render();renderInspector();};
 }
@@ -584,15 +649,81 @@ function fillSlotSelect(){
   const sel=document.getElementById("slotSelect");
   sel.innerHTML="";
   const mk=(v,label,group)=>{const o=document.createElement("option");o.value=group+"|"+v;o.textContent=label;sel.appendChild(o);};
-  mk("modern",slotLabel("modern"),"modern");
-  if(window.CHist){Object.keys(window.CHist).sort((a,b)=>+a-+b).forEach(k=>mk(k,slotLabel(k),"hist"));}
-  if(window.CReal){Object.keys(window.CReal).forEach(k=>mk(k,slotLabel(k),"real"));}
+  mk("modern",fullLabel("modern","modern"),"modern");
+  const seen={};
+  histBaseKeys().forEach(k=>{seen[k]=1;mk(k,fullLabel(k,"hist"),"hist");});
+  Object.keys(custom.hist).filter(k=>custom.delHist.indexOf(k)<0).sort((a,b)=>+a-+b)
+    .forEach(k=>{if(seen[k])return;seen[k]=1;mk(k,fullLabel(k,"hist"),"hist");});
+  realKeys().forEach(k=>mk(k,fullLabel(k,"real"),"real"));
+  cCustomKeys().forEach(k=>mk(k,fullLabel(k,"c"),"c"));
   sel.value=kind+"|"+slot;
+  if(sel.value!==kind+"|"+slot)sel.value="modern|modern";
 }
 document.getElementById("slotSelect").onchange=e=>{
   const [k,v]=e.target.value.split("|");
   loadSlot(k,v); fillSlotSelect();
 };
+
+// ── 新建 / 删除时间点 ───────────────────────────────────────────────────
+function parseSlotName(raw){
+  const s=String(raw||"").trim().replace(/^C/i,"C").toUpperCase().startsWith("C")
+    ? String(raw).trim().replace(/^c/i,"C") : String(raw||"").trim();
+  if(/^C\d+$/i.test(s)){
+    const cy=+s.slice(1), inner=cy-7;
+    if(inner<15) return {err:"平行时空只能新建 C22 及以后（C21 与真实时空第 14 世纪同图）"};
+    if(inner>21) return {err:"平行时空最多到 C28（对应现代区域图）"};
+    if(custom.delC.indexOf(String(inner))<0 && custom.c[String(inner)]) return {err:s+" 已存在"};
+    if(window.CReal && window.CReal[String(inner)]) return {err:s+" 已存在"};
+    return {kind:"c",key:String(inner),label:s};
+  }
+  if(/^-?\d+$/.test(s)){
+    const c=+s;
+    if(c===0) return {err:"没有公元 0 世纪，请用 -1 或 1"};
+    if(c<-21||c>21) return {err:"真实时空只能在 前 21 世纪 到 21 世纪 之间"};
+    if(c===21) return {err:"21 世纪用当代政区图，无需新建"};
+    if(custom.hist[s]||(window.CHist&&window.CHist[s]&&custom.delHist.indexOf(s)<0)) return {err:s+" 世纪已有图版"};
+    return {kind:"hist",key:s,label:s+" 世纪"};
+  }
+  return {err:"请输入 真实时空写 -5 / 15，平行时空写 C22"};
+}
+function landMask(){
+  // 新建断面直接用现代陆海蒙版铺底：海=0（不可上色），陆=255（无国之陆，可刷文明）
+  if(!window.CData)return new Uint8Array(COLS*ROWS);
+  const src=Uint8Array.from(decodeB64(window.CData));
+  const out=new Uint8Array(COLS*ROWS);
+  for(let i=0;i<out.length;i++)out[i]=src[i]===0?0:255;
+  return out;
+}
+function newSlot(){
+  const raw=prompt("新建时间点\n真实时空：写世纪数字，公元前加负号（如 -5、15）\n平行时空：写 C+世纪（如 C22，只能 C22 及以后）","C22");
+  if(raw===null)return;
+  const r=parseSlotName(raw);
+  if(r.err){alert(r.err);return;}
+  const entry={gridBase64:encodeB64(landMask()),regions:[]};
+  if(r.kind==="c"){custom.c[r.key]=entry; delete custom.delC[custom.delC.indexOf(r.key)];}
+  else{custom.hist[r.key]=entry; custom.delHist=custom.delHist.filter(k=>k!==r.key);}
+  saveCustom(); fillSlotSelect();
+  loadSlot(r.kind,r.key); fillSlotSelect();
+  document.getElementById("mode").value="paint";
+  document.getElementById("foot").textContent=`已新建 ${r.label}（空白图版），先「＋ 新增文明」再刷格`;
+}
+function delSlot(){
+  if(kind==="modern"){alert("现代区域图是基准图版，不能删除");return;}
+  const label=fullLabel(slot,kind);
+  if(!confirm(`删除时间点「${label}」？该断面的图会从前端隐藏。`))return;
+  if(kind==="c"){
+    delete custom.c[slot];
+    if(custom.delC.indexOf(slot)<0)custom.delC.push(slot);
+  }else if(kind==="hist"){
+    if(custom.hist[slot]){delete custom.hist[slot];}
+    if(custom.delHist.indexOf(slot)<0)custom.delHist.push(slot);
+  }else if(kind==="real"){
+    alert("政区图（real.js）的 20/21 世纪断面为基准数据，不支持在此删除");return;
+  }
+  saveCustom(); fillSlotSelect();
+  loadSlot("modern","modern"); fillSlotSelect();
+  document.getElementById("foot").textContent=`已删除时间点「${label}」`;
+}
 
 // ── 导出 / 导入 ────────────────────────────────────────────────────────
 function download(name,text,mime){
@@ -624,6 +755,12 @@ document.getElementById("btnJS").onclick=()=>{
       `window.CData = "${encodeB64(ids)}";`,
       "window.CRegions = "+JSON.stringify(modernRegions(),null,2)+";"].join("\n");
     fname="data.edited.js";
+  }else if(kind==="c"){
+    commitCustom();
+    out=["// 由 map-editor.html 导出：平行时空自定义断面，替换 js/hist.js 前请先备份",
+      "// 语义等价于把下面这些世纪并入 window.CHist，并在 app.js 的 CUSTOM_C 里登记",
+      "window.CCustom = "+JSON.stringify(custom.c,null,2)+";"].join("\n");
+    fname="ccustom.edited.js";
   }else{
     const tbl=kind==="hist"?window.CHist:window.CReal;
     const merged={};
@@ -639,15 +776,27 @@ document.getElementById("btnJS").onclick=()=>{
   download(fname,out,"text/javascript;charset=utf-8");
 };
 document.getElementById("btnImport").onclick=()=>document.getElementById("fileImport").click();
+function currentEntry(){return {gridBase64:encodeB64(ids),regions:JSON.parse(JSON.stringify(regions))};}
+function commitCustom(){
+  // 把当前断面存回自定义表；新建的 C 断面、被覆盖的历史断面都记下来
+  if(kind==="c"){custom.c[slot]=currentEntry();}
+  else if(kind==="hist"){custom.hist[slot]=currentEntry();}
+  saveCustom(); fillSlotSelect();
+}
 function pushPreview(){
+  commitCustom();
   const payload={kind,slot,gridBase64:encodeB64(ids),regions};
   try{localStorage.setItem("chistory.editor.override",JSON.stringify(payload));}
   catch(err){alert("写入本地存储失败："+err.message);return;}
-  const hash=kind==="modern"?"#m=C&c=21":"#m=R&c="+slot;
+  let hash="#m=R&c="+slot;
+  if(kind==="modern")hash="#m=C&c=21";
+  else if(kind==="c")hash="#m=C&c="+slot;
   window.open("index.html"+hash,"_blank");
   document.getElementById("foot").textContent="已推送到前端预览（临时快照，不写入 js 文件）";
 }
 document.getElementById("btnPush").onclick=pushPreview;
+document.getElementById("btnNewSlot").onclick=newSlot;
+document.getElementById("btnDelSlot").onclick=delSlot;
 document.getElementById("fileImport").onchange=e=>{
   const f=e.target.files[0]; if(!f)return;
   const fr=new FileReader();
@@ -683,11 +832,14 @@ document.getElementById("zoomFit").onclick=()=>{fitView();render();};
 document.getElementById("q").oninput=renderList;
 document.getElementById("toggleLabel").onchange=render;
 
+loadCustom();
 fillSlotSelect();
 buildHistLikeColors();
 let initK="modern", initV="modern";
 const hm=/^#slot=([^|]+)\|(.+)$/.exec(location.hash);
 if(hm){initK=hm[1];initV=hm[2];}
+if(initK==="c"&&!custom.c[initV]){initK="modern";initV="modern";}
+if(initK==="hist"&&custom.delHist.indexOf(initV)>=0&&!custom.hist[initV]){initK="modern";initV="modern";}
 loadSlot(initK,initV); fillSlotSelect();
 </script>
 </body>
