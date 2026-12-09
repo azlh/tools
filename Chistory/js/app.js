@@ -37,6 +37,13 @@
 
   // 编辑器（map-editor.html）推送的临时预览快照：覆盖对应时间点，不落盘
   var CUSTOM_C = {};           // 编辑器新建的平行时空断面（C 22 起），键为内部世纪
+  var COLOR_OVERRIDES = {};    // 编辑器里手改的配色：{ "hist:18": {区域id: "#rrggbb"} }
+  function hexRgb(h) {
+    h = String(h || '').replace('#', '');
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    if (!/^[0-9a-fA-F]{6}$/.test(h)) return null;
+    return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+  }
   function idsToRle(a) {
     var out = [], prev = a[0], cnt = 1;
     for (var i = 1; i < a.length; i++) {
@@ -58,6 +65,7 @@
     try { raw = localStorage.getItem('chistory.editor.custom'); } catch (e) { return; }
     if (!raw) return;
     var p; try { p = JSON.parse(raw); } catch (e) { return; }
+    COLOR_OVERRIDES = p.colors || {};
     if (p.base) {
       // 编辑器里点过「套用到全部断面」：这张陆海底层对所有时间点生效
       var mask = decodeB64(p.base);
@@ -82,6 +90,18 @@
       if (window.CHist) window.CHist[k] = tableFromEntry(p.hist[k]);
     });
     if (p.c) Object.keys(p.c).forEach(function (k) { CUSTOM_C[k] = tableFromEntry(p.c[k]); });
+    if (p.slots) Object.keys(p.slots).forEach(function (k) {
+      var e = p.slots[k];
+      if (!e || !e.regions) return;
+      if (k === 'modern') {
+        MODERN.ids = decodeB64(e.gridBase64);
+        MODERN.regions = e.regions.map(function (r) {
+          return { id: r.id, key: r.key || r.name, name: r.name, full: r.full, seat: r.seat, group: r.group, lon: r.lon, lat: r.lat, cells: r.cells, km2: r.km2 };
+        });
+      } else if (k.indexOf('real:') === 0) {
+        if (window.CReal) window.CReal[k.slice(5)] = tableFromEntry(e);
+      }
+    });
     (p.delHist || []).forEach(function (k) { if (window.CHist) delete window.CHist[k]; });
     (p.delC || []).forEach(function (k) { delete CUSTOM_C[k]; });
   })();
@@ -91,6 +111,10 @@
     if (!raw) return;
     var p; try { p = JSON.parse(raw); } catch (e) { return; }
     if (!p || !p.kind) return;
+    var okey = p.kind === 'modern' ? 'modern'
+      : p.kind === 'c' ? 'c:' + p.slot
+      : p.kind === 'real' ? 'real:' + p.slot : 'hist:' + p.slot;
+    if (p.colors) COLOR_OVERRIDES[okey] = p.colors;
     if (p.kind === 'c') { CUSTOM_C[p.slot] = tableFromEntry({ gridBase64: p.gridBase64, regions: p.regions }); return; }
     var bytes = decodeB64(p.gridBase64);
     if (p.kind === 'modern') {
@@ -1224,6 +1248,11 @@
     } else {
       applyHistorical(+key.slice(5));
     }
+    var ov = COLOR_OVERRIDES[key];
+    if (ov) Object.keys(ov).forEach(function (id) {
+      var rgb = hexRgb(ov[id]);
+      if (rgb) COLORS[+id] = rgb;
+    });
     if (state.id && !byId[state.id]) state.id = 0;
     paintBase();
     buildBorders();

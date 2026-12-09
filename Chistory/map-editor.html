@@ -105,9 +105,10 @@
       <button id="btnAdd">＋ 新增文明</button>
       <button id="btnDelete" class="danger">删除文明</button>
       <button id="btnReset">还原本图原始数据</button>
-      <button id="btnApplyBase" class="primary">套用到全部断面</button>
+      <button id="btnApplyBase" class="primary" style="display:none">套用到全部断面</button>
       <button id="btnImport">导入 JSON</button>
-      <button class="primary" id="btnPush">推送到前端预览</button>
+      <button class="primary" id="btnPushAll">推送到前端</button>
+      <button class="primary" id="btnPush">预览</button>
       <input type="file" id="fileImport" accept="application/json" hidden />
     </div>
     <canvas id="map" width="720" height="280"></canvas>
@@ -168,12 +169,12 @@ function normHist(r){return {id:r.id,key:r.n,name:r.n,full:r.f,seat:r.s,group:r.
 
 // ── 自定义时间点（存 localStorage，随预览一起生效）──────────────────────
 // hist: 真实时空新增/覆盖的世纪断面；c: 平行时空（C22 起）断面；delHist/delC: 删除记录
-let custom={hist:{},c:{},delHist:[],delC:[],base:null};
+let custom={hist:{},c:{},delHist:[],delC:[],base:null,colors:{},slots:{}};
 function loadCustom(){
   try{
     const raw=localStorage.getItem("chistory.editor.custom");
-    if(raw){const p=JSON.parse(raw);custom={hist:p.hist||{},c:p.c||{},delHist:p.delHist||[],delC:p.delC||[],base:p.base||null};}
-  }catch(e){custom={hist:{},c:{},delHist:[],delC:[],base:null};}
+    if(raw){const p=JSON.parse(raw);custom={hist:p.hist||{},c:p.c||{},delHist:p.delHist||[],delC:p.delC||[],base:p.base||null,colors:p.colors||{},slots:p.slots||{}};}
+  }catch(e){custom={hist:{},c:{},delHist:[],delC:[],base:null,colors:{},slots:{}};}
   if(custom.base){
     const b=Uint8Array.from(decodeB64(custom.base));
     if(b.length===COLS*ROWS)globalBase=b;
@@ -181,6 +182,12 @@ function loadCustom(){
 }
 function saveCustom(){
   try{localStorage.setItem("chistory.editor.custom",JSON.stringify(custom));}catch(e){}
+}
+// 前端 index.html 的断面键：modern / real:21 / hist:18 / c:16
+function slotKey(k,s){
+  if(k==="modern")return "modern";
+  if(k==="real")return "real:"+s;
+  return k+":"+s;
 }
 function histBaseKeys(){
   const ks=window.CHist?Object.keys(window.CHist):[];
@@ -226,6 +233,13 @@ function recountCells(){
   for(let i=0;i<ids.length;i++){const v=ids[i]; if(v&&v!==VOID)cnt[v]=(cnt[v]||0)+1;}
   regions.forEach(r=>{r.cells=cnt[r.id]||0;});
 }
+// 颜色改动即时落盘：写到自定义表的 colors，前端每次载入断面都会套用
+function persistColors(){
+  const k=slotKey(kind,slot);
+  if(Object.keys(overrides).length) custom.colors[k]=Object.assign({},overrides);
+  else delete custom.colors[k];
+  saveCustom();
+}
 function paintBaseAt(x,y,brush){
   if(brush.kind!=="land"&&brush.kind!=="sea")return;
   const size=+document.getElementById("brush").value, rad=Math.floor(size/2);
@@ -249,7 +263,9 @@ function confirmOnce(){
 }
 
 function loadSlot(kind_, slot_){
-  kind=kind_; slot=slot_; overrides={}; selected=0;
+  kind=kind_; slot=slot_;
+  overrides=Object.assign({},custom.colors[slotKey(kind_,slot_)]||{});
+  selected=0;
   undoStack=[]; redoStack=[];
   Object.keys(byId).forEach(k=>delete byId[k]);
   if(kind==="base"){
@@ -275,6 +291,7 @@ function loadSlot(kind_, slot_){
   }
   regions.forEach(r=>byId[r.id]=r);
   if(kind!=="base"){applyBaseTo(ids);recountCells();}
+  document.getElementById("btnApplyBase").style.display = kind==="base" ? "" : "none";
   fitView(); render(); renderList(); renderInspector();
   document.getElementById("foot").textContent=kind==="base"
     ? `已载入：${fullLabel(slot,kind)} · 陆地 ${Array.prototype.reduce.call(ids,(a,v)=>a+(v?1:0),0)} 格`
@@ -646,7 +663,8 @@ function renderInspector(){
   }
   function applyHex(v){
     const h=normHex(v); if(!h)return false;
-    overrides[r.id]=h; render(); renderList();
+    overrides[r.id]=h; persistColors();
+    render(); renderList();
     const pick=document.getElementById("fColor"), txt=document.getElementById("fHex");
     if(pick)pick.value=h; if(txt)txt.value=h;
     return true;
@@ -655,7 +673,7 @@ function renderInspector(){
     if(!applyHex(e.target.value)){e.target.value=rgbToHex(colorOf(r));alert("颜色代码格式应为 #rrggbb 或 #rgb");}
   };
   hexEl.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();hexEl.blur();}};
-  document.getElementById("fColorReset").onclick=()=>{delete overrides[r.id];renderInspector();render();};
+  document.getElementById("fColorReset").onclick=()=>{delete overrides[r.id];persistColors();renderInspector();render();};
   document.getElementById("fAnchor").onclick=()=>{recalcAnchor(r);render();renderInspector();};
 }
 
@@ -667,6 +685,7 @@ function restore(s){
   ids=Uint8Array.from(s.ids);
   regions=JSON.parse(JSON.stringify(s.regions));
   overrides={...s.overrides}; selected=s.selected; reindex();
+  persistColors();
   render();renderList();renderInspector();
 }
 function undo(){if(!undoStack.length)return;redoStack.push(snapshot());restore(undoStack.pop());}
@@ -896,20 +915,42 @@ function commitCustom(){
   // 把当前断面存回自定义表；新建的 C 断面、被覆盖的历史断面都记下来
   if(kind==="c"){custom.c[slot]=currentEntry();}
   else if(kind==="hist"){custom.hist[slot]=currentEntry();}
+  else if(kind==="modern"||kind==="real"){custom.slots[slotKey(kind,slot)]=currentEntry();}
+  persistColors();
   saveCustom(); fillSlotSelect();
+}
+function previewHash(){
+  if(kind==="modern")return "#m=C&c=21";
+  if(kind==="c")return "#m=C&c="+slot;
+  if(kind==="real")return "#m=R&c="+slot;
+  return "#m=R&c="+slot;
 }
 function pushPreview(){
   commitCustom();
-  const payload={kind,slot,gridBase64:encodeB64(ids),regions};
+  const payload={kind,slot,gridBase64:encodeB64(ids),regions,colors:Object.assign({},overrides)};
   try{localStorage.setItem("chistory.editor.override",JSON.stringify(payload));}
   catch(err){alert("写入本地存储失败："+err.message);return;}
-  let hash="#m=R&c="+slot;
-  if(kind==="modern")hash="#m=C&c=21";
-  else if(kind==="c")hash="#m=C&c="+slot;
-  window.open("index.html"+hash,"_blank");
-  document.getElementById("foot").textContent="已推送到前端预览（临时快照，不写入 js 文件）";
+  window.open("index.html"+previewHash(),"_blank");
+  document.getElementById("foot").textContent="已预览当前断面（临时快照，不写入 js 文件）";
+}
+// 把编辑器里改过的全部断面（自定义世纪、平行时空、现代/政区快照、基准图、颜色）一次写进前端
+function pushAll(){
+  commitCustom();
+  const nHist=Object.keys(custom.hist).length, nC=Object.keys(custom.c).length,
+        nSlot=Object.keys(custom.slots).length, nColor=Object.keys(custom.colors).length;
+  const payload={hist:custom.hist,c:custom.c,delHist:custom.delHist,delC:custom.delC,
+                 base:custom.base,colors:custom.colors,slots:custom.slots};
+  try{
+    localStorage.setItem("chistory.editor.custom",JSON.stringify(payload));
+    localStorage.removeItem("chistory.editor.override");  // 清掉单断面快照，避免遮住整批改动
+  }catch(err){alert("写入本地存储失败（可能超出容量）："+err.message);return;}
+  custom=Object.assign({hist:{},c:{},delHist:[],delC:[],base:null,colors:{},slots:{}},payload);
+  window.open("index.html"+previewHash(),"_blank");
+  document.getElementById("foot").textContent=
+    `已推送到前端：历史断面 ${nHist} 张 · 平行时空 ${nC} 张 · 现代/政区 ${nSlot} 张 · 自定义配色 ${nColor} 组`;
 }
 document.getElementById("btnPush").onclick=pushPreview;
+document.getElementById("btnPushAll").onclick=pushAll;
 document.getElementById("btnNewSlot").onclick=newSlot;
 document.getElementById("btnDelSlot").onclick=delSlot;
 document.getElementById("btnCopySlot").onclick=copySlot;
