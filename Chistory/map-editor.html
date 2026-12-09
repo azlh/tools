@@ -118,7 +118,6 @@
   <aside class="right">
     <div class="inspector" id="inspector"><div class="empty">在地图或左侧列表选择一个文明</div></div>
     <div class="actions">
-      <button class="primary" id="btnCSV">导出 CSV（Excel 可打开）</button>
       <button id="btnJSON">导出 JSON 备份</button>
       <button id="btnJS">导出补丁 JS 文件</button>
     </div>
@@ -249,11 +248,17 @@ function paintBaseAt(x,y,brush){
     if(xx<0||xx>=COLS||yy<0||yy>=ROWS)continue;
     const i=yy*COLS+xx;
     if(v===VOID&&ids[i]===0){ if(!confirmOnce())continue; }  // 海补成陆：允许，但提示一次
-    ids[i]=v;
+    ids[i]=v; globalBase[i]=v?1:0;
   }
   render();
   let land=0; for(let i=0;i<ids.length;i++)if(ids[i])land++;
-  document.getElementById("foot").textContent=`基准图：陆地 ${land} 格 · 水域 ${ids.length-land} 格（记得点「套用到全部断面」）`;
+  scheduleBaseSave();
+  document.getElementById("foot").textContent=`基准图：陆地 ${land} 格 · 水域 ${ids.length-land} 格（改动已保存，点「套用到全部断面」对齐其他断面）`;
+}
+let baseSaveTimer=null;
+function scheduleBaseSave(){
+  clearTimeout(baseSaveTimer);
+  baseSaveTimer=setTimeout(()=>{custom.base=encodeB64(globalBase);saveCustom();},300);
 }
 let _warnedSea=false;
 function confirmOnce(){
@@ -273,21 +278,38 @@ function loadSlot(kind_, slot_){
     for(let i=0;i<ids.length;i++)ids[i]=globalBase[i]?VOID:0;
     regions=[];
   }else if(kind==="modern"){
-    ids=Uint8Array.from(decodeB64(window.CData));
-    regions=window.CRegions.map(normModern);
+    const e=custom.slots[slotKey("modern","modern")];
+    if(e){
+      ids=Uint8Array.from(decodeB64(e.gridBase64));
+      regions=JSON.parse(JSON.stringify(e.regions));
+    }else{
+      ids=Uint8Array.from(decodeB64(window.CData));
+      regions=window.CRegions.map(normModern);
+    }
   }else if(kind==="c"){
     const e=custom.c[slot_];
     ids=e?Uint8Array.from(decodeB64(e.gridBase64)):new Uint8Array(COLS*ROWS);
     regions=e?JSON.parse(JSON.stringify(e.regions)):[];
-  }else if(kind==="hist" && custom.hist[slot_]){
+  }else if(kind==="hist"){
     const e=custom.hist[slot_];
-    ids=Uint8Array.from(decodeB64(e.gridBase64));
-    regions=JSON.parse(JSON.stringify(e.regions));
-  }else{
-    const tbl=kind==="hist"?window.CHist:window.CReal;
-    const h=tbl[slot_];
-    ids=decodeRLE(h?h.rle:"");
-    regions=(h?h.regions:[]).map(normHist);
+    if(e){
+      ids=Uint8Array.from(decodeB64(e.gridBase64));
+      regions=JSON.parse(JSON.stringify(e.regions));
+    }else{
+      const h=window.CHist[slot_];
+      ids=decodeRLE(h?h.rle:"");
+      regions=(h?h.regions:[]).map(normHist);
+    }
+  }else{ // real
+    const e=custom.slots[slotKey("real",slot_)];
+    if(e){
+      ids=Uint8Array.from(decodeB64(e.gridBase64));
+      regions=JSON.parse(JSON.stringify(e.regions));
+    }else{
+      const h=window.CReal[slot_];
+      ids=decodeRLE(h?h.rle:"");
+      regions=(h?h.regions:[]).map(normHist);
+    }
   }
   regions.forEach(r=>byId[r.id]=r);
   if(kind!=="base"){applyBaseTo(ids);recountCells();}
@@ -560,7 +582,7 @@ canvas.addEventListener("pointermove",e=>{
   if(drag.moved){view.ox=drag.ox+dx;view.oy=drag.oy+dy;render();}
 });
 canvas.addEventListener("pointerup",e=>{
-  if(stroke){stroke=false;return;}
+  if(stroke){stroke=false; if(kind!=="base")commitCustom(); return;}
   if(drag&&!drag.moved) handleClick(e);
   drag=null;
 });
@@ -651,7 +673,8 @@ function renderInspector(){
   document.getElementById("fName").oninput=e=>{r.name=e.target.value;renderList();render();};
   document.getElementById("fFull").oninput=e=>{r.full=e.target.value;};
   document.getElementById("fSeat").oninput=e=>{r.seat=e.target.value;renderList();};
-  document.getElementById("fGroup").onchange=e=>{r.group=e.target.value;render();};
+  document.getElementById("fGroup").onchange=e=>{r.group=e.target.value;render();commitCustom();};
+  ["fName","fFull","fSeat"].forEach(id=>{const el=document.getElementById(id);el.onblur=commitCustom;});
   document.getElementById("fColor").oninput=e=>{applyHex(e.target.value);};
   const hexEl=document.getElementById("fHex");
   function normHex(v){
@@ -674,7 +697,7 @@ function renderInspector(){
   };
   hexEl.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();hexEl.blur();}};
   document.getElementById("fColorReset").onclick=()=>{delete overrides[r.id];persistColors();renderInspector();render();};
-  document.getElementById("fAnchor").onclick=()=>{recalcAnchor(r);render();renderInspector();};
+  document.getElementById("fAnchor").onclick=()=>{recalcAnchor(r);render();renderInspector();commitCustom();};
 }
 
 // ── 历史栈（撤销 / 恢复）─────────────────────────────────────────────────
@@ -732,6 +755,7 @@ function addRegion(){
   const r={id,key:"",name:"新文明",full:"",seat:"",group:"EU",lon:30,lat:30,cells:0,km2:0,alias:[]};
   regions.push(r); byId[id]=r;
   select(id);
+  commitCustom();
   document.getElementById("mode").value="paint";
   document.getElementById("foot").textContent=`已新增「${r.name}」，切到刷入模式后在地图上点格上色`;
 }
@@ -742,6 +766,7 @@ function deleteRegion(){
   for(let i=0;i<ids.length;i++)if(ids[i]===r.id)ids[i]=VOID;
   regions=regions.filter(x=>x.id!==r.id); delete byId[r.id];
   selected=0; render();renderList();renderInspector();
+  commitCustom();
   document.getElementById("foot").textContent=`已删除「${r.name}」`;
 }
 function recalcAnchor(r){
@@ -863,16 +888,6 @@ function download(name,text,mime){
 function modernRegions(){return regions.map(r=>({id:r.id,key:r.key||r.name,name:r.name,full:r.full,seat:r.seat,group:r.group,lon:r.lon,lat:r.lat,cells:r.cells,km2:r.km2}));}
 function histRegions(){return regions.map(r=>{const o={id:r.id,n:r.name,g:r.group,s:r.seat,f:r.full,lon:r.lon,lat:r.lat,cells:r.cells,km2:r.km2};if(r.alias&&r.alias.length)o.a=r.alias;return o;});}
 
-document.getElementById("btnCSV").onclick=()=>{
-  const head=["id","name","group","seat","full","lon","lat","cells","km2","color"];
-  const lines=[head.join(",")];
-  regions.forEach(r=>{
-    const row=[r.id,r.name,GROUPS[r.group]?r.group:r.group,r.seat,r.full,r.lon,r.lat,r.cells,r.km2,rgbToHex(colorOf(r))]
-      .map(v=>`"${String(v??"").replace(/"/g,'""')}"`);
-    lines.push(row.join(","));
-  });
-  download(`c28-${kind}-${slot}-edited.csv`,"\uFEFF"+lines.join("\r\n"),"text/csv;charset=utf-8");
-};
 document.getElementById("btnJSON").onclick=()=>{
   download(`editor-backup-${kind}-${slot}.json`,JSON.stringify({kind,slot,gridBase64:encodeB64(ids),regions,overrides},null,2),"application/json");
 };
@@ -984,6 +999,14 @@ document.getElementById("fileImport").onchange=e=>{
 };
 document.getElementById("btnReset").onclick=()=>{
   if(!confirm("还原当前时间点的原始数据？未导出的改动会丢失。"))return;
+  if(kind==="base"){
+    delete custom.base;
+    const b=baseBytes(); if(b)globalBase=b;
+  }else if(kind==="hist"){delete custom.hist[slot];}
+  else if(kind==="c"){delete custom.c[slot];}
+  else{delete custom.slots[slotKey(kind,slot)];}
+  delete custom.colors[slotKey(kind,slot)];
+  saveCustom();
   loadSlot(kind,slot); fillSlotSelect();
 };
 document.getElementById("btnAdd").onclick=addRegion;

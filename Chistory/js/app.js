@@ -38,6 +38,15 @@
   // 编辑器（map-editor.html）推送的临时预览快照：覆盖对应时间点，不落盘
   var CUSTOM_C = {};           // 编辑器新建的平行时空断面（C 22 起），键为内部世纪
   var COLOR_OVERRIDES = {};    // 编辑器里手改的配色：{ "hist:18": {区域id: "#rrggbb"} }
+  var BASE_MASK = null;       // 编辑器「基准图」套用的陆海掩膜（0=水,1=陆）
+  function fixMask(a) {
+    if (!BASE_MASK) return a;
+    for (var i = 0; i < a.length; i++) {
+      if (!BASE_MASK[i]) { if (a[i] !== 0) a[i] = 0; }
+      else if (a[i] === 0) a[i] = 255;
+    }
+    return a;
+  }
   function hexRgb(h) {
     h = String(h || '').replace('#', '');
     if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
@@ -69,22 +78,14 @@
     if (p.base) {
       // 编辑器里点过「套用到全部断面」：这张陆海底层对所有时间点生效
       var mask = decodeB64(p.base);
-      if (mask.length === MODERN.ids.length) {
-        var fix = function (a) {
-          for (var i = 0; i < a.length; i++) {
-            if (!mask[i]) { if (a[i] !== 0) a[i] = 0; }
-            else if (a[i] === 0) a[i] = 255;
-          }
-          return a;
-        };
-        fix(MODERN.ids);
-        var fixTable = function (t) {
-          if (!t || !t.rle) return;
-          t.rle = idsToRle(fix(decodeRLE(t.rle)));
-        };
-        Object.keys(window.CHist || {}).forEach(function (k) { fixTable(window.CHist[k]); });
-        Object.keys(window.CReal || {}).forEach(function (k) { fixTable(window.CReal[k]); });
-      }
+      if (mask.length === MODERN.ids.length) BASE_MASK = mask;
+      fixMask(MODERN.ids);
+      var fixTable = function (t) {
+        if (!t || !t.rle) return;
+        t.rle = idsToRle(fixMask(decodeRLE(t.rle)));
+      };
+      Object.keys(window.CHist || {}).forEach(function (k) { fixTable(window.CHist[k]); });
+      Object.keys(window.CReal || {}).forEach(function (k) { fixTable(window.CReal[k]); });
     }
     if (p.hist) Object.keys(p.hist).forEach(function (k) {
       if (window.CHist) window.CHist[k] = tableFromEntry(p.hist[k]);
@@ -94,12 +95,18 @@
       var e = p.slots[k];
       if (!e || !e.regions) return;
       if (k === 'modern') {
-        MODERN.ids = decodeB64(e.gridBase64);
+        var mbytes = decodeB64(e.gridBase64);
+        fixMask(mbytes);
+        MODERN.ids = mbytes;
         MODERN.regions = e.regions.map(function (r) {
           return { id: r.id, key: r.key || r.name, name: r.name, full: r.full, seat: r.seat, group: r.group, lon: r.lon, lat: r.lat, cells: r.cells, km2: r.km2 };
         });
       } else if (k.indexOf('real:') === 0) {
-        if (window.CReal) window.CReal[k.slice(5)] = tableFromEntry(e);
+        if (window.CReal) {
+          var rt = tableFromEntry(e);
+          rt.rle = idsToRle(fixMask(decodeRLE(rt.rle)));
+          window.CReal[k.slice(5)] = rt;
+        }
       }
     });
     (p.delHist || []).forEach(function (k) { if (window.CHist) delete window.CHist[k]; });
