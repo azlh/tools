@@ -58,6 +58,26 @@
     try { raw = localStorage.getItem('chistory.editor.custom'); } catch (e) { return; }
     if (!raw) return;
     var p; try { p = JSON.parse(raw); } catch (e) { return; }
+    if (p.base) {
+      // 编辑器里点过「套用到全部断面」：这张陆海底层对所有时间点生效
+      var mask = decodeB64(p.base);
+      if (mask.length === MODERN.ids.length) {
+        var fix = function (a) {
+          for (var i = 0; i < a.length; i++) {
+            if (!mask[i]) { if (a[i] !== 0) a[i] = 0; }
+            else if (a[i] === 0) a[i] = 255;
+          }
+          return a;
+        };
+        fix(MODERN.ids);
+        var fixTable = function (t) {
+          if (!t || !t.rle) return;
+          t.rle = idsToRle(fix(decodeRLE(t.rle)));
+        };
+        Object.keys(window.CHist || {}).forEach(function (k) { fixTable(window.CHist[k]); });
+        Object.keys(window.CReal || {}).forEach(function (k) { fixTable(window.CReal[k]); });
+      }
+    }
     if (p.hist) Object.keys(p.hist).forEach(function (k) {
       if (window.CHist) window.CHist[k] = tableFromEntry(p.hist[k]);
     });

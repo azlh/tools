@@ -66,6 +66,7 @@
         <select id="slotSelect"></select>
         <button id="btnNewSlot" title="新建时间点">＋</button>
         <button id="btnDelSlot" class="danger" title="删除时间点">−</button>
+        <button id="btnCopySlot" title="把当前时间点复制到新的时间点">复制</button>
       </div>
       <label>搜索</label>
       <input id="q" placeholder="名称 / 中心 / 描述…" />
@@ -77,10 +78,11 @@
     <div class="toolbar">
       <label class="tool">画笔
         <select id="mode">
-          <option value="inspect">点选查看</option>
-          <option value="paint">刷入所选文明</option>
-          <option value="void">刷成无国陆地</option>
-          <option value="sea">刷成海洋</option>
+          <option value="inspect">查看</option>
+          <option value="paint">文明</option>
+          <option value="paintNew">空地</option>
+          <option value="void">陆地</option>
+          <option value="sea">海洋</option>
         </select>
       </label>
       <label class="tool">笔刷
@@ -103,6 +105,7 @@
       <button id="btnAdd">＋ 新增文明</button>
       <button id="btnDelete" class="danger">删除文明</button>
       <button id="btnReset">还原本图原始数据</button>
+      <button id="btnApplyBase" class="primary">套用到全部断面</button>
       <button id="btnImport">导入 JSON</button>
       <button class="primary" id="btnPush">推送到前端预览</button>
       <input type="file" id="fileImport" accept="application/json" hidden />
@@ -123,6 +126,7 @@
 <div class="status" id="foot">未选择</div>
 
 <script src="js/data.js"></script>
+<script src="js/base.js"></script>
 <script src="js/hist.js"></script>
 <script src="js/real.js"></script>
 <script>
@@ -164,12 +168,16 @@ function normHist(r){return {id:r.id,key:r.n,name:r.n,full:r.f,seat:r.s,group:r.
 
 // ── 自定义时间点（存 localStorage，随预览一起生效）──────────────────────
 // hist: 真实时空新增/覆盖的世纪断面；c: 平行时空（C22 起）断面；delHist/delC: 删除记录
-let custom={hist:{},c:{},delHist:[],delC:[]};
+let custom={hist:{},c:{},delHist:[],delC:[],base:null};
 function loadCustom(){
   try{
     const raw=localStorage.getItem("chistory.editor.custom");
-    if(raw){const p=JSON.parse(raw);custom={hist:p.hist||{},c:p.c||{},delHist:p.delHist||[],delC:p.delC||[]};}
-  }catch(e){custom={hist:{},c:{},delHist:[],delC:[]};}
+    if(raw){const p=JSON.parse(raw);custom={hist:p.hist||{},c:p.c||{},delHist:p.delHist||[],delC:p.delC||[],base:p.base||null};}
+  }catch(e){custom={hist:{},c:{},delHist:[],delC:[],base:null};}
+  if(custom.base){
+    const b=Uint8Array.from(decodeB64(custom.base));
+    if(b.length===COLS*ROWS)globalBase=b;
+  }
 }
 function saveCustom(){
   try{localStorage.setItem("chistory.editor.custom",JSON.stringify(custom));}catch(e){}
@@ -189,6 +197,7 @@ function slotLabel(k){
   return "历史世纪 · "+(c<0?"前 "+(-c)+" 世纪":c+" 世纪")+"（hist.js）";
 }
 function fullLabel(k,s){
+  if(s==="base") return "基准图 · 全局陆海底层（base.js，无政权）";
   if(s==="c") return "平行时空 · "+cLabel(k)+" 世纪（内部第 "+k+" 世纪）";
   if(s==="modern") return slotLabel("modern");
   if(s==="real") return slotLabel(k);
@@ -196,11 +205,58 @@ function fullLabel(k,s){
   return base+(custom.hist[k]?"（自定义）":"（hist.js）");
 }
 
+function baseBytes(){
+  if(!window.CBase) return null;
+  return Uint8Array.from(decodeB64(window.CBase));   // 0 = 水，1 = 陆
+}
+
+// ── 全局底层（陆海基准）────────────────────────────────────────────────
+// globalBase[i] = 0/1。任何时间点载入后都按它校正：水归水、陆归陆，
+// 这样"补岛、补湖、补漏格"只需在「基准图」里改一次，再用「套用到全部断面」。
+let globalBase = baseBytes() || new Uint8Array(COLS*ROWS);
+function applyBaseTo(arr){
+  for(let i=0;i<arr.length;i++){
+    if(!globalBase[i]){ if(arr[i]!==0)arr[i]=0; }
+    else if(arr[i]===0)arr[i]=VOID;
+  }
+  return arr;
+}
+function recountCells(){
+  const cnt={};
+  for(let i=0;i<ids.length;i++){const v=ids[i]; if(v&&v!==VOID)cnt[v]=(cnt[v]||0)+1;}
+  regions.forEach(r=>{r.cells=cnt[r.id]||0;});
+}
+function paintBaseAt(x,y,brush){
+  if(brush.kind!=="land"&&brush.kind!=="sea")return;
+  const size=+document.getElementById("brush").value, rad=Math.floor(size/2);
+  const v=brush.kind==="sea"?0:VOID;
+  for(let dy=-rad;dy<=rad;dy++)for(let dx=-rad;dx<=rad;dx++){
+    const xx=x+dx, yy=y+dy;
+    if(xx<0||xx>=COLS||yy<0||yy>=ROWS)continue;
+    const i=yy*COLS+xx;
+    if(v===VOID&&ids[i]===0){ if(!confirmOnce())continue; }  // 海补成陆：允许，但提示一次
+    ids[i]=v;
+  }
+  render();
+  let land=0; for(let i=0;i<ids.length;i++)if(ids[i])land++;
+  document.getElementById("foot").textContent=`基准图：陆地 ${land} 格 · 水域 ${ids.length-land} 格（记得点「套用到全部断面」）`;
+}
+let _warnedSea=false;
+function confirmOnce(){
+  if(_warnedSea)return true;
+  _warnedSea=true;
+  return confirm("你在把水域补成陆地。确认这是新岛屿或画错的格子，而不是误刷？\n（只提示这一次）");
+}
+
 function loadSlot(kind_, slot_){
   kind=kind_; slot=slot_; overrides={}; selected=0;
   undoStack=[]; redoStack=[];
   Object.keys(byId).forEach(k=>delete byId[k]);
-  if(kind==="modern"){
+  if(kind==="base"){
+    ids=new Uint8Array(COLS*ROWS);
+    for(let i=0;i<ids.length;i++)ids[i]=globalBase[i]?VOID:0;
+    regions=[];
+  }else if(kind==="modern"){
     ids=Uint8Array.from(decodeB64(window.CData));
     regions=window.CRegions.map(normModern);
   }else if(kind==="c"){
@@ -218,8 +274,11 @@ function loadSlot(kind_, slot_){
     regions=(h?h.regions:[]).map(normHist);
   }
   regions.forEach(r=>byId[r.id]=r);
+  if(kind!=="base"){applyBaseTo(ids);recountCells();}
   fitView(); render(); renderList(); renderInspector();
-  document.getElementById("foot").textContent=`已载入：${fullLabel(slot,kind)} · ${regions.length} 个文明`;
+  document.getElementById("foot").textContent=kind==="base"
+    ? `已载入：${fullLabel(slot,kind)} · 陆地 ${Array.prototype.reduce.call(ids,(a,v)=>a+(v?1:0),0)} 格`
+    : `已载入：${fullLabel(slot,kind)} · ${regions.length} 个文明`;
 }
 
 // ── 颜色 ────────────────────────────────────────────────────────────────
@@ -412,7 +471,13 @@ function render(){
   const img=offCtx.createImageData(COLS,ROWS), d=img.data;
   for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++){
     const i=y*COLS+x,id=ids[i],p=i*4;
-    if(id===VOID){const m=((x*7+y*13)%11===0)?3:0;d[p]=30+m;d[p+1]=33+m;d[p+2]=34+m;d[p+3]=255;continue;}
+    if(id===VOID){
+      // 基准图只用两种状态，陆地调亮一些，方便逐格改海岸线
+      const m=((x*7+y*13)%11===0)?4:0;
+      if(kind==="base"){d[p]=96+m;d[p+1]=104+m;d[p+2]=96+m;d[p+3]=255;}
+      else{d[p]=30+m;d[p+1]=33+m;d[p+2]=34+m;d[p+3]=255;}
+      continue;
+    }
     if(!id){const n=((x*7+y*13)%11===0)?2:0;d[p]=7+n;d[p+1]=13+n;d[p+2]=19+n;d[p+3]=255;continue;}
     const col=regionColor[id]||[120,120,120];
     d[p]=col[0]; d[p+1]=col[1]; d[p+2]=col[2]; d[p+3]=255;
@@ -492,10 +557,22 @@ function paintAtEvent(e){
   const [wx,wy]=worldFromEvent(e);
   const x=Math.floor(wx), y=Math.floor(wy);
   if(x<0||x>=COLS||y<0||y>=ROWS)return;
+  paintAt(x,y,currentBrush());
+}
+// 画笔语义：只决定"下一格是什么"，能否落到这一格由 applyCell 判断
+function currentBrush(){
   const mode=document.getElementById("mode").value;
-  const next=mode==="sea"?0:mode==="void"?VOID:selected;
-  if(next!==0&&next!==VOID&&!byId[next])return;
-  paintAt(x,y,next);
+  if(mode==="sea")return {kind:"sea"};
+  if(mode==="void")return {kind:"land"};
+  if(!byId[selected]){alertNeedCiv();return {kind:"none"};}
+  if(mode==="paintNew")return {kind:"civNew",id:selected};
+  return {kind:"civ",id:selected};
+}
+let _warnedPick=false;
+function alertNeedCiv(){
+  if(_warnedPick)return;
+  _warnedPick=true;
+  document.getElementById("foot").textContent="先在左侧列表或地图上选一个文明，再刷文明；只想铺陆地/海洋就切到「陆地」「海洋」";
 }
 function handleClick(e){
   const [wx,wy]=worldFromEvent(e);
@@ -596,25 +673,38 @@ function undo(){if(!undoStack.length)return;redoStack.push(snapshot());restore(u
 function redo(){if(!redoStack.length)return;undoStack.push(snapshot());restore(redoStack.pop());}
 
 // ── 画笔 / 增删 ─────────────────────────────────────────────────────────
-function applyCell(i,next){
+function applyCell(i,brush){
+  if(brush.kind==="none")return;
   const old=ids[i];
+  let next;
+  if(brush.kind==="sea")next=0;
+  else if(brush.kind==="land")next=VOID;
+  else if(brush.kind==="civ"){
+    // 刷入文明：只在陆地上（有主、无主都行），水域一律跳过
+    if(old===0)return;
+    if(!byId[brush.id])return;
+    next=brush.id;
+  }else{ // civNew：只落在无主陆地
+    if(old!==VOID)return;
+    if(!byId[brush.id])return;
+    next=brush.id;
+  }
   if(old===next)return;
-  // 海洋（0）不可被划入文明或无国陆地，仅陆地可编辑
-  if(next!==0&&old===0)return;
   if(old>0&&old!==VOID&&byId[old])byId[old].cells--;
   if(next>0&&next!==VOID&&byId[next])byId[next].cells++;
   ids[i]=next;
 }
-function paintAt(x,y,next){
+function paintAt(x,y,brush){
+  if(kind==="base"){paintBaseAt(x,y,brush);return;}
   const size=+document.getElementById("brush").value, rad=Math.floor(size/2);
   for(let dy=-rad;dy<=rad;dy++)for(let dx=-rad;dx<=rad;dx++){
     const xx=x+dx, yy=y+dy;
     if(xx<0||xx>=COLS||yy<0||yy>=ROWS)continue;
-    applyCell(yy*COLS+xx,next);
+    applyCell(yy*COLS+xx,brush);
   }
   render();renderList();
   const r=byId[selected];
-  document.getElementById("foot").textContent=r?`已选：${r.name}（${r.group} · ${r.cells} 格）`:"";
+  document.getElementById("foot").textContent=r?`已选：${r.name}（${GROUPS[r.group]?GROUPS[r.group].label:r.group} · ${r.cells} 格）`:"";
 }
 function maxId(){return regions.reduce((m,r)=>Math.max(m,r.id),0);}
 function addRegion(){
@@ -649,6 +739,7 @@ function fillSlotSelect(){
   const sel=document.getElementById("slotSelect");
   sel.innerHTML="";
   const mk=(v,label,group)=>{const o=document.createElement("option");o.value=group+"|"+v;o.textContent=label;sel.appendChild(o);};
+  mk("base",fullLabel("base","base"),"base");
   mk("modern",fullLabel("modern","modern"),"modern");
   const seen={};
   histBaseKeys().forEach(k=>{seen[k]=1;mk(k,fullLabel(k,"hist"),"hist");});
@@ -687,12 +778,31 @@ function parseSlotName(raw){
   return {err:"请输入 真实时空写 -5 / 15，平行时空写 C22"};
 }
 function landMask(){
-  // 新建断面直接用现代陆海蒙版铺底：海=0（不可上色），陆=255（无国之陆，可刷文明）
-  if(!window.CData)return new Uint8Array(COLS*ROWS);
-  const src=Uint8Array.from(decodeB64(window.CData));
+  // 新建断面直接沿用「基准图」的陆海底层：海=0，陆=255（无国之陆，可刷文明）
   const out=new Uint8Array(COLS*ROWS);
-  for(let i=0;i<out.length;i++)out[i]=src[i]===0?0:255;
+  for(let i=0;i<out.length;i++)out[i]=globalBase[i]?255:0;
   return out;
+}
+function copySlot(){
+  if(kind==="base"){alert("基准图不复制");return;}
+  const raw=prompt(`把「${fullLabel(slot,kind)}」复制到新时间点\n真实时空：写世纪数字（-5 / 15）\n平行时空：写 C+世纪（C22 及以后）`,"C22");
+  if(raw===null)return;
+  const r=parseSlotName(raw);
+  let overwrite=false;
+  if(r.err){
+    // 目标已存在时，允许覆盖（这就是"复制到已有的前一/后一时间点"）
+    const ex=custom.hist[raw]||custom.c[raw];
+    if(ex&&confirm(`「${raw}」已有自定义图版，用当前这张覆盖它？`)){overwrite=true;}
+    else{alert(r.err);return;}
+  }
+  const key=overwrite?(/^C/i.test(raw)?String(+raw.slice(1)-7):String(+raw)):r.key;
+  const kd=overwrite?(String(key)===raw?"hist":"c"):r.kind;
+  const entry={gridBase64:encodeB64(ids),regions:JSON.parse(JSON.stringify(regions))};
+  if(kd==="c"){custom.c[key]=entry; custom.delC=custom.delC.filter(k=>k!==key);}
+  else{custom.hist[key]=entry; custom.delHist=custom.delHist.filter(k=>k!==key);}
+  saveCustom();
+  loadSlot(kd,key); fillSlotSelect();
+  document.getElementById("foot").textContent=`已复制到 ${fullLabel(key,kd)}（${regions.length} 个文明），可直接在上面改`;
 }
 function newSlot(){
   const raw=prompt("新建时间点\n真实时空：写世纪数字，公元前加负号（如 -5、15）\n平行时空：写 C+世纪（如 C22，只能 C22 及以后）","C22");
@@ -755,6 +865,11 @@ document.getElementById("btnJS").onclick=()=>{
       `window.CData = "${encodeB64(ids)}";`,
       "window.CRegions = "+JSON.stringify(modernRegions(),null,2)+";"].join("\n");
     fname="data.edited.js";
+  }else if(kind==="base"){
+    out=["// 由 map-editor.html 导出，可直接替换 js/base.js",
+      "// 0 = 水域（海 / 湖），1 = 陆地",
+      'window.CBase = "'+encodeB64(Uint8Array.from(ids,v=>v?1:0))+'";'].join("\n");
+    fname="base.edited.js";
   }else if(kind==="c"){
     commitCustom();
     out=["// 由 map-editor.html 导出：平行时空自定义断面，替换 js/hist.js 前请先备份",
@@ -797,6 +912,19 @@ function pushPreview(){
 document.getElementById("btnPush").onclick=pushPreview;
 document.getElementById("btnNewSlot").onclick=newSlot;
 document.getElementById("btnDelSlot").onclick=delSlot;
+document.getElementById("btnCopySlot").onclick=copySlot;
+document.getElementById("btnApplyBase").onclick=()=>{
+  if(kind!=="base"){alert("先切到「基准图 · 全局陆海底层」再套用（左侧时间点下拉最上面一项）");return;}
+  const mask=new Uint8Array(ids.length);
+  let land=0;
+  for(let i=0;i<ids.length;i++){mask[i]=ids[i]?1:0; if(mask[i])land++;}
+  if(!confirm(`把这张基准图（陆地 ${land} 格 / 水域 ${ids.length-land} 格）设为所有时间点的底层？\n各断面的政权不变，只是海陆对齐到这张图。`))return;
+  globalBase=mask;
+  custom.base=encodeB64(mask);
+  saveCustom();
+  loadSlot(kind,slot); fillSlotSelect();
+  document.getElementById("foot").textContent=`已套用为全局底层：陆地 ${land} 格，所有时间点载入时自动对齐`;
+};
 document.getElementById("fileImport").onchange=e=>{
   const f=e.target.files[0]; if(!f)return;
   const fr=new FileReader();
