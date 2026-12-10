@@ -582,7 +582,15 @@ canvas.addEventListener("pointermove",e=>{
   if(drag.moved){view.ox=drag.ox+dx;view.oy=drag.oy+dy;render();}
 });
 canvas.addEventListener("pointerup",e=>{
-  if(stroke){stroke=false; if(kind!=="base")commitCustom(); return;}
+  if(stroke){
+    stroke=false;
+    if(kind!=="base"){
+      const r=byId[selected];
+      if(r&&r.cells>0&&!anchorOn(r))recalcAnchor(r);
+      commitCustom();
+    }
+    return;
+  }
   if(drag&&!drag.moved) handleClick(e);
   drag=null;
 });
@@ -776,6 +784,11 @@ function recalcAnchor(r){
   xs.sort((a,b)=>a-b); ys.sort((a,b)=>a-b);
   const cc=xs[Math.floor(xs.length/2)], rr=ys[Math.floor(ys.length/2)];
   r.lon=+(LON0+(cc+0.5)*CELL).toFixed(2); r.lat=+(LAT0-(rr+0.5)*CELL).toFixed(2);
+}
+// 当前锚点是否落在自己的格子里；新文明默认锚点在地图正中，没落在自己地块上就要重算
+function anchorOn(r){
+  const x=Math.floor((r.lon-LON0)/CELL), y=Math.floor((LAT0-r.lat)/CELL);
+  return x>=0&&x<COLS&&y>=0&&y<ROWS&&ids[y*COLS+x]===r.id;
 }
 
 // ── 时间点下拉 ─────────────────────────────────────────────────────────
