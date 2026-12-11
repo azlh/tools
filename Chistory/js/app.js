@@ -170,15 +170,18 @@
     if (m.m !== 'G' || !window.CGeo) return;
     var slot = m.c === 'c' ? 'c' : 'world';
     var grid = window.CGeo.grid, regs = window.CGeo.regions, colors = {};
+    var seas = window.CGeo.seas || [];
     // 编辑器「预览」推来的单张快照优先
     try {
       var ov = JSON.parse(localStorage.getItem('chistory.editor.override') || 'null');
       if (ov && ov.kind === 'geo' && ov.slot === slot && ov.ver === (window.CGeo.ver || 0)) {
         grid = ov.gridBase64; regs = ov.regions; colors = ov.colors || {};
+        if (ov.seas) seas = ov.seas;
       } else {
         var raw = localStorage.getItem('chistory.editor.custom');
         if (raw) {
           var p = JSON.parse(raw);
+          if (p.seas && p.seas.length) seas = p.seas;
           var e = p.geo && p.geo[slot];
           // geo.js 换版后，旧的本地副本（含没有 ver 的老副本）作废，按原数据重画
           if (e && e.ver !== (window.CGeo.ver || 0)) e = null;
@@ -190,6 +193,7 @@
       slot: slot,
       ids: decodeU16(grid),
       colors: colors,
+      seas: seas,
       regions: regs.map(function (r) {
         var nm = r.n || r.name || '未命名';
         var ct = r.c || r.cat || 'l';
@@ -956,12 +960,12 @@
     }
 
     // 海域标注：大洋大一号，海与湾小一号，放在水面中央
-    if (window.CGeo && window.CGeo.seas) {
+    if (GEO && GEO.seas && GEO.seas.length) {
       ctx.save();
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       if ('letterSpacing' in ctx) ctx.letterSpacing = '1.5px';
-      window.CGeo.seas.forEach(function (se) {
+      GEO.seas.forEach(function (se) {
         var big = se.k === 'o';
         var fs = Math.max(8, Math.round((big ? 9.5 : 7) + s * (big ? 3.4 : 2.1)));
         var x = ox + (se.lon - LON0) / CELL * s;

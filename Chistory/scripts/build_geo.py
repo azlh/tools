@@ -30,7 +30,7 @@ except Exception:
     def simp(s):
         return s
 
-VER = 3                   # 数据版本：geo.js 一改，编辑器里的 C 地理地图副本会按新版重建
+VER = 4                   # 数据版本：geo.js 一改，编辑器里的 C 地理地图副本会按新版重建
 
 COLS, ROWS = 720, 280
 LON0, LAT0, CELL = -180.0, 84.0, 0.5
@@ -57,6 +57,10 @@ FEATURE_CAT = {
 # 太小的岛不单列，交给后面的就近补齐。
 ISLAND_CLASSES = {"Island", "Island group"}
 ISLAND_MIN_CELLS = 20
+# 小岛一律不单列，但这几个大岛要单独成块（否则会被海峡对岸的山脉/平原吞掉）
+FORCE_ISLANDS = {"台湾": "台湾岛", "海南岛": "海南岛",
+                 "九州": "九州岛", "四国": "四国岛", "本州": "本州岛", "北海道": "北海道岛",
+                 "日本": "日本诸岛"}
 # 大陆、海岸带、湖、阿拉斯加这类大而空的面不参与分类
 SKIP = {"Continent", "Coast", "Geoarea", "Lake", "Dragons-be-here"}
 PRI_ISLAND = 0.5          # 低于所有正式地貌，正式地貌优先覆盖
@@ -73,12 +77,7 @@ EXTRA_RIVERS = {"红河", "松花江", "淮河", "湄公河", "澜沧江",
 RIVER_RENAME = {"湄公河": "澜沧江·湄公河"}
 
 # Natural Earth 里没有、但要画出来的河（手绘主干，经纬度点）
-MANUAL_RIVERS = [
-    ("红河", [(100.3, 25.4), (100.9, 24.6), (101.6, 24.0), (102.3, 23.5),
-              (103.0, 23.0), (103.5, 22.7), (103.9, 22.5), (104.4, 22.1),
-              (104.9, 21.6), (105.4, 21.2), (105.85, 21.03), (106.2, 20.75),
-              (106.55, 20.4), (106.8, 20.15)]),
-]
+MANUAL_RIVERS = []
 
 # 这几条河的河谷走廊直接切穿平原，否则整条河都落在平原区块里、形不成流域
 CARVE_RIVERS = {"红河", "松花江", "淮河", "澜沧江·湄公河"}
@@ -191,8 +190,9 @@ def main():
         ncell = int(m.sum())
         if ncell == 0:
             continue
-        if cls in ISLAND_CLASSES and ncell < ISLAND_MIN_CELLS:
+        if cls in ISLAND_CLASSES and ncell < ISLAND_MIN_CELLS and name not in FORCE_ISLANDS:
             continue
+        name = FORCE_ISLANDS.get(name, name)
         feats.append({"cls": cls, "cat": cat, "name": name,
                       "en": (rec.get("NAME_EN") or "").strip(), "geom": geom,
                       "area": geom.area, "cells": ncell, "pri": pri})
@@ -227,6 +227,22 @@ def main():
             regions[rid] = {"id": rid, "cat": f["cat"], "name": f["name"], "en": f["en"]}
         assigned[m] = rid
     print("地貌区域 %d 个" % len(regions))
+
+    # 「日本」岛群多边形剩下的零散小岛（对马、隐岐、佐渡、琉球…）不单列：
+    # 它们散在 127—137°E 上，会变成一个跨十度的怪标签，直接归给最近的大岛区块
+    ABSORB = "日本诸岛"
+    ABSORB_INTO = ("本州岛", "九州岛", "四国岛", "北海道岛", "台湾岛")
+    aid = next((k for k, v in regions.items() if v["name"] == ABSORB), None)
+    if aid is not None:
+        tids = [k for k, v in regions.items() if v["name"] in ABSORB_INTO]
+        ty, tx = np.nonzero(np.isin(assigned, tids))
+        ay, ax = np.nonzero(assigned == aid)
+        for y, x in zip(ay, ax):
+            j = int(np.argmin((ty - y) ** 2 + (tx - x) ** 2))
+            assigned[y, x] = assigned[ty[j], tx[j]]
+        print("「%s」的 %d 格小岛并入最近的大岛" % (ABSORB, len(ay)))
+        regions.pop(aid, None)
+        rid_of = {k: v for k, v in rid_of.items() if v != aid}
 
     # ── 2. 河流 ──────────────────────────────────────────────────
     rshp = shapefile.Reader(os.path.join(GEO, "ne_10m_rivers_lake_centerlines.shp"), encoding="utf-8")
@@ -547,3 +563,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

@@ -49,6 +49,24 @@
   .status{padding:8px 16px;border-top:1px solid var(--line);color:var(--muted);font-size:12px}
   .empty{color:var(--muted);padding:20px;text-align:center}
   .zoombtns{display:flex;gap:4px}
+  /* 海域标注编辑器 */
+  .seabox{border-top:1px solid var(--line);padding:8px 10px;display:none;flex-direction:column;max-height:300px}
+  .seabox.show{display:flex}
+  .seabox .head{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:12px;margin-bottom:6px}
+  .seabox .head b{color:var(--text);font-size:12.5px}
+  .seabox .head .sp{flex:1}
+  .seabox .head button{padding:3px 8px;font-size:12px}
+  .seabox .rows{overflow-y:auto;display:flex;flex-direction:column;gap:2px}
+  .sea-item{display:flex;flex-direction:column;gap:3px;padding:4px 0;border-bottom:1px dashed var(--line)}
+  .sea-item:last-child{border-bottom:none}
+  .sea-row{display:flex;gap:4px;align-items:center}
+  .sea-row input{background:var(--input);border:1px solid var(--line);color:var(--text);padding:3px 5px;border-radius:5px;font-size:12px;min-width:0}
+  .sea-row input.nm{flex:1;font-size:12.5px}
+  .sea-row input.num{width:66px}
+  .sea-row .lab{color:var(--muted);font-size:11px;flex:0 0 auto}
+  .sea-row .sp{flex:1}
+  .sea-row button{padding:2px 6px;font-size:12px;line-height:1.3}
+  .sea-row button.on{border-color:var(--accent);color:var(--accent)}
 </style>
 </head>
 <body>
@@ -118,6 +136,13 @@
 
   <aside class="right">
     <div class="inspector" id="inspector"><div class="empty">在地图或左侧列表选择一个文明</div></div>
+    <div class="seabox" id="seaBox">
+      <div class="head"><b>海域标注</b><span class="sp"></span>
+        <button id="btnSeaAdd" title="加一条，落在当前视图中央的水面">＋ 新增</button>
+        <button id="btnSeaReset" title="清掉本地改动，回到 geo.js 里那 24 条">还原</button>
+      </div>
+      <div class="rows" id="seaList"></div>
+    </div>
     <div class="actions">
       <button id="btnJSON">导出 JSON 备份</button>
       <button id="btnJS">导出补丁 JS 文件</button>
@@ -191,12 +216,12 @@ function normHist(r){return {id:r.id,key:r.n,name:r.n,full:r.f,seat:r.s,group:r.
 
 // ── 自定义时间点（存 localStorage，随预览一起生效）──────────────────────
 // hist: 真实时空新增/覆盖的世纪断面；c: 平行时空（C22 起）断面；delHist/delC: 删除记录
-let custom={hist:{},c:{},delHist:[],delC:[],base:null,colors:{},slots:{},geo:{}};
+let custom={hist:{},c:{},delHist:[],delC:[],base:null,colors:{},slots:{},geo:{},seas:null};
 function loadCustom(){
   try{
     const raw=localStorage.getItem("chistory.editor.custom");
-    if(raw){const p=JSON.parse(raw);custom={hist:p.hist||{},c:p.c||{},delHist:p.delHist||[],delC:p.delC||[],base:p.base||null,colors:p.colors||{},slots:p.slots||{},geo:p.geo||{}};}
-  }catch(e){custom={hist:{},c:{},delHist:[],delC:[],base:null,colors:{},slots:{},geo:{}};}
+    if(raw){const p=JSON.parse(raw);custom={hist:p.hist||{},c:p.c||{},delHist:p.delHist||[],delC:p.delC||[],base:p.base||null,colors:p.colors||{},slots:p.slots||{},geo:p.geo||{},seas:p.seas||null};}
+  }catch(e){custom={hist:{},c:{},delHist:[],delC:[],base:null,colors:{},slots:{},geo:{},seas:null};}
   if(custom.base){
     const b=Uint8Array.from(decodeB64(custom.base));
     if(b.length===COLS*ROWS)globalBase=b;
@@ -391,7 +416,7 @@ function loadSlot(kind_, slot_){
   // 地理图没有“文明/时间”概念，按钮文案跟着换
   document.getElementById("btnAdd").textContent = kind==="geo" ? "＋ 新增地貌区" : "＋ 新增文明";
   document.getElementById("btnDelete").textContent = kind==="geo" ? "删除地貌区" : "删除文明";
-  fitView(); render(); renderList(); renderInspector();
+  fitView(); render(); renderList(); renderInspector(); renderSeaBox();
   document.getElementById("foot").textContent=kind==="base"
     ? `已载入：${fullLabel(slot,kind)} · 陆地 ${Array.prototype.reduce.call(ids,(a,v)=>a+(v?1:0),0)} 格`
     : kind==="geo"
@@ -650,10 +675,9 @@ function drawGeoLayer(){
     }));
   }
   // 海域标注：大洋大一号，海与湾小一号
-  if(window.CGeo&&window.CGeo.seas){
+  if(seasData().length){
     ctx.textAlign="center"; ctx.textBaseline="middle";
-    ctx.fillStyle="rgba(126,170,208,0.5)";
-    window.CGeo.seas.forEach(se=>{
+    seasData().forEach(se=>{
       const big=se.k==="o";
       const fs=Math.max(8,Math.round((big?9.5:7)+sc*(big?3.4:2.1)));
       const px=X((se.lon-LON0)/CELL), py=Y((LAT0-se.lat)/CELL);
@@ -682,6 +706,61 @@ function drawGeoLayer(){
     ctx.textAlign="start"; ctx.textBaseline="alphabetic";
   }
 }
+// ── 海域标注：全局一份，两张地理图共用；改动存 custom.seas
+function seasData(){
+  if(Array.isArray(custom.seas))return custom.seas;
+  return (window.CGeo&&window.CGeo.seas)?window.CGeo.seas.map(s=>({n:s.n,lon:s.lon,lat:s.lat,k:s.k})):[];
+}
+function commitSeas(v){custom.seas=v;saveCustom();render();}
+function renderSeaBox(){
+  const box=document.getElementById("seaBox");
+  box.classList.toggle("show",kind==="geo");
+  if(kind!=="geo")return;
+  const wrap=document.getElementById("seaList"), list=seasData();
+  wrap.innerHTML="";
+  list.forEach((s,i)=>{
+    const item=document.createElement("div"); item.className="sea-item";
+    const r1=document.createElement("div"); r1.className="sea-row";
+    const r2=document.createElement("div"); r2.className="sea-row";
+    const nm=document.createElement("input"); nm.className="nm"; nm.value=s.n; nm.placeholder="海域名称";
+    const lon=document.createElement("input"); lon.className="num"; lon.type="number"; lon.step="0.25"; lon.value=s.lon;
+    const lat=document.createElement("input"); lat.className="num"; lat.type="number"; lat.step="0.25"; lat.value=s.lat;
+    const l1=document.createElement("span"); l1.className="lab"; l1.textContent="经";
+    const l2=document.createElement("span"); l2.className="lab"; l2.textContent="纬";
+    const sp=document.createElement("span"); sp.className="sp";
+    const k=document.createElement("button"); k.textContent=s.k==="o"?"洋":"海"; if(s.k==="o")k.className="on";
+    k.title="点一下在「大洋 / 海」之间切换（只影响字号大小）";
+    const del=document.createElement("button"); del.textContent="×"; del.title="删掉这条";
+    const put=(patch)=>{
+      const v=seasData();
+      v[i]=Object.assign({},v[i]||s,patch);
+      commitSeas(v);
+    };
+    nm.onchange=()=>put({n:nm.value.trim()||"未命名"});
+    lon.onchange=()=>put({lon:Math.max(-180,Math.min(180,+lon.value))});
+    lat.onchange=()=>put({lat:Math.max(-85,Math.min(85,+lat.value))});
+    k.onclick=()=>{put({k:(seasData()[i]||s).k==="o"?"s":"o"});renderSeaBox();};
+    del.onclick=()=>{const v=seasData();v.splice(i,1);commitSeas(v);renderSeaBox();};
+    r1.append(nm,k,del);
+    r2.append(l1,lon,l2,lat,sp);
+    item.append(r1,r2);
+    wrap.appendChild(item);
+  });
+}
+document.getElementById("btnSeaAdd").onclick=()=>{
+  const v=seasData();
+  const cx=(canvas.width/2-view.ox)/view.scale, cy=(canvas.height/2-view.oy)/view.scale;
+  const lon=Math.max(-179,Math.min(179,Math.round((LON0+cx*CELL)*4)/4));
+  const lat=Math.max(-55,Math.min(83,Math.round((LAT0-cy*CELL)*4)/4));
+  v.push({n:"新海域",lon,lat,k:"s"});
+  commitSeas(v); renderSeaBox();
+  const wrap=document.getElementById("seaList"); wrap.scrollTop=wrap.scrollHeight;
+};
+document.getElementById("btnSeaReset").onclick=()=>{
+  if(!confirm("把海域标注还原成 geo.js 里的默认那几条？本地改动会丢掉。"))return;
+  custom.seas=null; saveCustom(); renderSeaBox(); render();
+};
+
 function drawLabels(){
   ctx.setTransform(1,0,0,1,0,0);
   ctx.font="10px sans-serif"; ctx.textBaseline="middle";
@@ -1149,7 +1228,7 @@ document.getElementById("btnJS").onclick=()=>{
     const regs=regions.map(r=>({id:r.id,n:r.name,c:r.cat,lon:r.lon,lat:r.lat,cells:r.cells,km2:r.km2}));
     const payload={ver:geoVer(),cols:COLS,rows:ROWS,lon0:LON0,lat0:LAT0,cell:CELL,bits:16,
                    grid:encodeU16(ids),regions:regs,rivers:(window.CGeo?window.CGeo.rivers:[]),
-                   seas:(window.CGeo?window.CGeo.seas:[])};
+                   seas:seasData()};
     out=["// 由 map-editor.html 导出：世界地貌图，可直接替换 js/geo.js（备份后再换）",
       "window.CGeo = "+JSON.stringify(payload)+";"].join("\n");
     fname=slot==="c"?"geo_c.edited.js":"geo.edited.js";
@@ -1210,7 +1289,7 @@ function previewHash(){
 function pushPreview(){
   commitCustom();
   const payload={kind,slot,gridBase64:currentEntry().gridBase64,regions,colors:Object.assign({},overrides)};
-  if(kind==="geo")payload.ver=geoVer();
+  if(kind==="geo"){payload.ver=geoVer();payload.seas=seasData();}
   try{localStorage.setItem("chistory.editor.override",JSON.stringify(payload));}
   catch(err){alert("写入本地存储失败："+err.message);return;}
   window.open("index.html"+previewHash(),"_blank");
@@ -1223,12 +1302,12 @@ function pushAll(){
         nSlot=Object.keys(custom.slots).length, nColor=Object.keys(custom.colors).length,
         nGeo=Object.keys(custom.geo).length;
   const payload={hist:custom.hist,c:custom.c,delHist:custom.delHist,delC:custom.delC,
-                 base:custom.base,colors:custom.colors,slots:custom.slots,geo:custom.geo};
+                 base:custom.base,colors:custom.colors,slots:custom.slots,geo:custom.geo,seas:custom.seas};
   try{
     localStorage.setItem("chistory.editor.custom",JSON.stringify(payload));
     localStorage.removeItem("chistory.editor.override");  // 清掉单断面快照，避免遮住整批改动
   }catch(err){alert("写入本地存储失败（可能超出容量）："+err.message);return;}
-  custom=Object.assign({hist:{},c:{},delHist:[],delC:[],base:null,colors:{},slots:{},geo:{}},payload);
+  custom=Object.assign({hist:{},c:{},delHist:[],delC:[],base:null,colors:{},slots:{},geo:{},seas:null},payload);
   window.open("index.html"+previewHash(),"_blank");
   document.getElementById("foot").textContent=
     `已推送到前端：历史断面 ${nHist} 张 · 平行时空 ${nC} 张 · 现代/政区 ${nSlot} 张 · 地理图 ${nGeo} 张 · 自定义配色 ${nColor} 组`;
@@ -1312,3 +1391,6 @@ loadSlot(initK,initV); fillSlotSelect();
 </script>
 </body>
 </html>
+
+
+
