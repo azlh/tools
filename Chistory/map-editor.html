@@ -159,6 +159,7 @@ let selected = 0;
 let orderCache = {};
 const byId = {};
 let undoStack = [], redoStack = [];
+let geoNote = "";           // 地貌图换版时的提示（只在载入时用一次）
 
 const canvas=document.getElementById("map"), ctx=canvas.getContext("2d");
 const off=document.createElement("canvas"); off.width=COLS; off.height=ROWS;
@@ -310,14 +311,38 @@ function loadSlot(kind_, slot_){
     for(let i=0;i<ids.length;i++)ids[i]=globalBase[i]?VOID:0;
     regions=[];
   }else if(kind==="geo"){
+    const gver=window.CGeo?(window.CGeo.ver||0):0;
+    geoNote="";
     let e=custom.geo[slot_];
-    if(!e){
+    if(e&&e.ver!==gver){
+      // geo.js 换了新版（补河流、拆区块之类）：旧副本留档，按新版重建，灰度按最近同类锚点搬过来
+      custom.geo[slot_+"_prev"]=e;
+      const src=geoSource(), nc={}, map={};
+      const oc=custom.colors[slotKey("geo",slot_)]||{};
+      (e.regions||[]).forEach(or=>{
+        let best=0,bd=1e9;
+        src.regions.forEach(nr=>{
+          if(nr.cat!==(or.cat||or.c||"l"))return;
+          const d=Math.abs(nr.lon-or.lon)+Math.abs(nr.lat-or.lat);
+          if(d<bd){bd=d;best=nr.id;}
+        });
+        if(best&&bd<=6)map[or.id]=best;
+      });
+      Object.keys(oc).forEach(k=>{const v=map[+k];if(v)nc[v]=oc[k];});
+      custom.colors[slotKey("geo",slot_)]=nc;
+      overrides=Object.assign({},nc);
+      ids=Uint16Array.from(src.grid);
+      regions=JSON.parse(JSON.stringify(src.regions));
+      custom.geo[slot_]={gridBase64:encodeU16(ids),regions:JSON.parse(JSON.stringify(regions)),ver:gver};
+      saveCustom();
+      geoNote=`· 世界地貌图已更新到第 ${gver} 版，本图按新版重建（旧副本另存为 ${slot_}_prev）`;
+    }else if(!e){
       const src=geoSource();
       ids=Uint16Array.from(src.grid);
       regions=JSON.parse(JSON.stringify(src.regions));
       // C地理地图第一次打开时，从世界地貌图复制一份出来，独立存档
       if(slot_==="c"){
-        custom.geo.c={gridBase64:encodeU16(ids),regions:JSON.parse(JSON.stringify(regions))};
+        custom.geo.c={gridBase64:encodeU16(ids),regions:JSON.parse(JSON.stringify(regions)),ver:gver};
         saveCustom();
       }
     }else{
@@ -370,7 +395,7 @@ function loadSlot(kind_, slot_){
   document.getElementById("foot").textContent=kind==="base"
     ? `已载入：${fullLabel(slot,kind)} · 陆地 ${Array.prototype.reduce.call(ids,(a,v)=>a+(v?1:0),0)} 格`
     : kind==="geo"
-    ? `已载入：${fullLabel(slot,kind)} · ${regions.length} 个地貌区块 · 河流 ${(window.CGeo?window.CGeo.rivers.length:0)} 条`
+    ? `已载入：${fullLabel(slot,kind)} · ${regions.length} 个地貌区块 · 河流 ${(window.CGeo?window.CGeo.rivers.length:0)} 条${geoNote?" "+geoNote:""}`
     : `已载入：${fullLabel(slot,kind)} · ${regions.length} 个文明`;
 }
 
@@ -623,6 +648,21 @@ function drawGeoLayer(){
       }
       ctx.stroke();
     }));
+  }
+  // 海域标注：大洋大一号，海与湾小一号
+  if(window.CGeo&&window.CGeo.seas){
+    ctx.textAlign="center"; ctx.textBaseline="middle";
+    ctx.fillStyle="rgba(126,170,208,0.5)";
+    window.CGeo.seas.forEach(se=>{
+      const big=se.k==="o";
+      const fs=Math.max(8,Math.round((big?9.5:7)+sc*(big?3.4:2.1)));
+      const px=X((se.lon-LON0)/CELL), py=Y((LAT0-se.lat)/CELL);
+      if(px<-40||py<-20||px>canvas.width+40||py>canvas.height+20)return;
+      ctx.font=fs+'px "Songti SC","SimSun","Times New Roman",serif';
+      ctx.fillStyle="rgba(6,11,17,0.62)"; ctx.fillText(se.n,px+1,py+1);
+      ctx.fillStyle=big?"rgba(140,182,216,0.62)":"rgba(146,184,214,0.72)";
+      ctx.fillText(se.n,px,py);
+    });
   }
   // 山脉 ^ / 沙漠 .（只在放得够大时画，免得糊成一片）
   if(sc>=1.2){
@@ -1024,7 +1064,7 @@ function copySlot(){
     // 地理图只有两份：世界地貌图 ↔ C地理地图
     const to=slot==="c"?"world":"c";
     if(!confirm(`把当前「${fullLabel(slot,"geo")}」整张复制为「${fullLabel(to,"geo")}」？\n目标会覆盖，河流层与符号层不受影响。`))return;
-    custom.geo[to]={gridBase64:encodeU16(ids),regions:JSON.parse(JSON.stringify(regions))};
+    custom.geo[to]={gridBase64:encodeU16(ids),regions:JSON.parse(JSON.stringify(regions)),ver:geoVer()};
     saveCustom();
     loadSlot("geo",to); fillSlotSelect();
     document.getElementById("foot").textContent=`已复制为「${fullLabel(to,"geo")}」（${regions.length} 个地貌区块）`;
@@ -1099,15 +1139,17 @@ function modernRegions(){return regions.map(r=>({id:r.id,key:r.key||r.name,name:
 function histRegions(){return regions.map(r=>{const o={id:r.id,n:r.name,g:r.group,s:r.seat,f:r.full,lon:r.lon,lat:r.lat,cells:r.cells,km2:r.km2};if(r.alias&&r.alias.length)o.a=r.alias;return o;});}
 
 document.getElementById("btnJSON").onclick=()=>{
-  download(`editor-backup-${kind}-${slot}.json`,JSON.stringify({kind,slot,gridBase64:encodeB64(ids),regions,overrides},null,2),"application/json");
+  const ent=currentEntry();
+  download(`editor-backup-${kind}-${slot}.json`,JSON.stringify({kind,slot,gridBase64:ent.gridBase64,ver:ent.ver,regions,overrides},null,2),"application/json");
 };
 document.getElementById("btnJS").onclick=()=>{
   let out, fname;
   if(kind==="geo"){
     commitCustom();
     const regs=regions.map(r=>({id:r.id,n:r.name,c:r.cat,lon:r.lon,lat:r.lat,cells:r.cells,km2:r.km2}));
-    const payload={cols:COLS,rows:ROWS,lon0:LON0,lat0:LAT0,cell:CELL,bits:16,
-                   grid:encodeU16(ids),regions:regs,rivers:(window.CGeo?window.CGeo.rivers:[])};
+    const payload={ver:geoVer(),cols:COLS,rows:ROWS,lon0:LON0,lat0:LAT0,cell:CELL,bits:16,
+                   grid:encodeU16(ids),regions:regs,rivers:(window.CGeo?window.CGeo.rivers:[]),
+                   seas:(window.CGeo?window.CGeo.seas:[])};
     out=["// 由 map-editor.html 导出：世界地貌图，可直接替换 js/geo.js（备份后再换）",
       "window.CGeo = "+JSON.stringify(payload)+";"].join("\n");
     fname=slot==="c"?"geo_c.edited.js":"geo.edited.js";
@@ -1143,7 +1185,12 @@ document.getElementById("btnJS").onclick=()=>{
   download(fname,out,"text/javascript;charset=utf-8");
 };
 document.getElementById("btnImport").onclick=()=>document.getElementById("fileImport").click();
-function currentEntry(){return {gridBase64:kind==="geo"?encodeU16(ids):encodeB64(ids),regions:JSON.parse(JSON.stringify(regions))};}
+function geoVer(){return window.CGeo?(window.CGeo.ver||0):0;}
+function currentEntry(){
+  const o={gridBase64:kind==="geo"?encodeU16(ids):encodeB64(ids),regions:JSON.parse(JSON.stringify(regions))};
+  if(kind==="geo")o.ver=geoVer();
+  return o;
+}
 function commitCustom(){
   // 把当前断面存回自定义表；新建的 C 断面、被覆盖的历史断面都记下来
   if(kind==="c"){custom.c[slot]=currentEntry();}
@@ -1163,6 +1210,7 @@ function previewHash(){
 function pushPreview(){
   commitCustom();
   const payload={kind,slot,gridBase64:currentEntry().gridBase64,regions,colors:Object.assign({},overrides)};
+  if(kind==="geo")payload.ver=geoVer();
   try{localStorage.setItem("chistory.editor.override",JSON.stringify(payload));}
   catch(err){alert("写入本地存储失败："+err.message);return;}
   window.open("index.html"+previewHash(),"_blank");

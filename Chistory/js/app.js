@@ -173,13 +173,15 @@
     // 编辑器「预览」推来的单张快照优先
     try {
       var ov = JSON.parse(localStorage.getItem('chistory.editor.override') || 'null');
-      if (ov && ov.kind === 'geo' && ov.slot === slot) {
+      if (ov && ov.kind === 'geo' && ov.slot === slot && ov.ver === (window.CGeo.ver || 0)) {
         grid = ov.gridBase64; regs = ov.regions; colors = ov.colors || {};
       } else {
         var raw = localStorage.getItem('chistory.editor.custom');
         if (raw) {
           var p = JSON.parse(raw);
           var e = p.geo && p.geo[slot];
+          // geo.js 换版后，旧的本地副本（含没有 ver 的老副本）作废，按原数据重画
+          if (e && e.ver !== (window.CGeo.ver || 0)) e = null;
           if (e) { grid = e.gridBase64; regs = e.regions; colors = (p.colors && p.colors['geo:' + slot]) || {}; }
         }
       }
@@ -950,6 +952,28 @@
           ctx.stroke();
         });
       });
+      ctx.restore();
+    }
+
+    // 海域标注：大洋大一号，海与湾小一号，放在水面中央
+    if (window.CGeo && window.CGeo.seas) {
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      if ('letterSpacing' in ctx) ctx.letterSpacing = '1.5px';
+      window.CGeo.seas.forEach(function (se) {
+        var big = se.k === 'o';
+        var fs = Math.max(8, Math.round((big ? 9.5 : 7) + s * (big ? 3.4 : 2.1)));
+        var x = ox + (se.lon - LON0) / CELL * s;
+        var y = oy + (LAT0 - se.lat) / CELL * s;
+        if (x < ox - 40 || x > ox + COLS * s + 40 || y < oy - 20 || y > oy + ROWS * s + 20) return;
+        ctx.font = fs + 'px "Songti SC","SimSun","Times New Roman",serif';
+        ctx.fillStyle = 'rgba(6,11,17,0.62)';
+        ctx.fillText(se.n, x + 1, y + 1);
+        ctx.fillStyle = big ? 'rgba(140,182,216,0.62)' : 'rgba(146,184,214,0.72)';
+        ctx.fillText(se.n, x, y);
+      });
+      if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
       ctx.restore();
     }
 

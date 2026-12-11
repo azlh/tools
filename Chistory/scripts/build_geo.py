@@ -22,6 +22,16 @@ import numpy as np
 import shapefile
 from shapely.geometry import shape, Polygon, MultiPolygon
 
+try:                      # 可选：把 Natural Earth 的繁体中文名统一成简体（没有也能跑）
+    import zhconv
+    def simp(s):
+        return zhconv.convert(s, "zh-cn")
+except Exception:
+    def simp(s):
+        return s
+
+VER = 3                   # 数据版本：geo.js 一改，编辑器里的 C 地理地图副本会按新版重建
+
 COLS, ROWS = 720, 280
 LON0, LAT0, CELL = -180.0, 84.0, 0.5
 CELL_KM2 = (CELL * 111.32) * (CELL * 111.32) * 0.75   # 与项目其它脚本口径一致（粗略）
@@ -50,6 +60,54 @@ ISLAND_MIN_CELLS = 20
 # 大陆、海岸带、湖、阿拉斯加这类大而空的面不参与分类
 SKIP = {"Continent", "Coast", "Geoarea", "Lake", "Dragons-be-here"}
 PRI_ISLAND = 0.5          # 低于所有正式地貌，正式地貌优先覆盖
+
+# Natural Earth 少数要素没有中文名，手补
+NAME_FIX = {
+    "Borohoro Mountains": "婆罗科努山",
+    "Atherton Tableland": "阿瑟顿台地",
+}
+
+# Natural Earth 的河流只收到少数量级，这几条中国/东南亚大河不在榜上，按名称放行
+EXTRA_RIVERS = {"红河", "松花江", "淮河", "湄公河", "澜沧江",
+                "Red", "Hong", "Songhua", "Sungari", "Huai", "Mekong", "Lancang"}
+RIVER_RENAME = {"湄公河": "澜沧江·湄公河"}
+
+# Natural Earth 里没有、但要画出来的河（手绘主干，经纬度点）
+MANUAL_RIVERS = [
+    ("红河", [(100.3, 25.4), (100.9, 24.6), (101.6, 24.0), (102.3, 23.5),
+              (103.0, 23.0), (103.5, 22.7), (103.9, 22.5), (104.4, 22.1),
+              (104.9, 21.6), (105.4, 21.2), (105.85, 21.03), (106.2, 20.75),
+              (106.55, 20.4), (106.8, 20.15)]),
+]
+
+# 这几条河的河谷走廊直接切穿平原，否则整条河都落在平原区块里、形不成流域
+CARVE_RIVERS = {"红河", "松花江", "淮河", "澜沧江·湄公河"}
+
+# 太大的一块拆成几块（按经度带），免得一个「平原」横跨半个欧洲
+SPLITS = {
+    "北欧平原": [(-20.0, 6.0, "西欧低地"),
+                 (6.0, 14.0, "北德平原"),
+                 (14.0, 24.0, "波兰平原"),
+                 (24.0, 32.0, "波列西耶低地"),
+                 (32.0, 45.0, "东欧中部低地"),
+                 (45.0, 99.0, "东俄低地")],
+}
+
+# 海域标注（不参与陆地分区，只画字）：o 大洋 / s 海、湾
+SEAS = [
+    ("太平洋", -150.0, 8.0, "o"), ("大西洋", -32.0, 12.0, "o"),
+    ("印度洋", 76.0, -26.0, "o"), ("北冰洋", 40.0, 80.0, "o"),
+    ("地中海", 18.0, 34.5, "s"), ("黑海", 34.5, 43.0, "s"),
+    ("里海", 51.0, 42.0, "s"), ("红海", 38.5, 19.0, "s"),
+    ("波斯湾", 51.5, 27.0, "s"), ("阿拉伯海", 63.0, 16.0, "s"),
+    ("孟加拉湾", 88.0, 14.0, "s"), ("南海", 114.0, 14.0, "s"),
+    ("东海", 125.5, 28.5, "s"), ("黄海", 123.5, 35.0, "s"),
+    ("日本海", 135.5, 40.0, "s"), ("鄂霍次克海", 150.0, 54.0, "s"),
+    ("白令海", 179.0, 58.0, "s"), ("北海", 3.0, 56.0, "s"),
+    ("波罗的海", 19.0, 57.5, "s"), ("加勒比海", -75.0, 15.0, "s"),
+    ("墨西哥湾", -90.0, 25.0, "s"), ("哈得孙湾", -86.0, 60.0, "s"),
+    ("几内亚湾", 4.0, 0.5, "s"), ("亚丁湾", 48.5, 12.5, "s"),
+]
 
 
 def load_base():
@@ -116,9 +174,10 @@ def main():
             cat, pri = "l", PRI_ISLAND
         else:
             continue
-        name = (rec.get("NAME_ZH") or "").strip() or (rec.get("NAME_EN") or rec.get("NAME") or "").strip()
-        if not name:
+        raw = (rec.get("NAME_ZH") or "").strip() or (rec.get("NAME_EN") or rec.get("NAME") or "").strip()
+        if not raw:
             continue
+        name = simp(NAME_FIX.get(raw, raw))
         try:
             geom = shape(sr.shape.__geo_interface__)
         except Exception:
@@ -174,9 +233,31 @@ def main():
     rfields = [f[0] for f in rshp.fields[1:]]
     rivers, river_cells, river_label = [], np.zeros((ROWS, COLS), dtype=bool), np.zeros((ROWS, COLS), dtype=np.int32)
     rkey = {}
+
+    def add_river(label, pts_all):
+        if label not in rkey:
+            rkey[label] = len(rkey) + 1
+        lid = rkey[label]
+        rivers.append({"n": label, "p": pts_all})
+        for pts in pts_all:
+            for (x1, y1), (x2, y2) in zip(pts[:-1], pts[1:]):
+                steps = max(1, int(max(abs(x2 - x1), abs(y2 - y1)) / 0.12))
+                for s in range(steps + 1):
+                    t = s / steps
+                    lon = x1 + (x2 - x1) * t
+                    lat = y1 + (y2 - y1) * t
+                    x = int((lon - LON0) / CELL)
+                    y = int((LAT0 - lat) / CELL)
+                    if 0 <= x < COLS and 0 <= y < ROWS:
+                        river_cells[y, x] = True
+                        river_label[y, x] = lid
+
     for sr in rshp.iterShapeRecords():
         rec = dict(zip(rfields, sr.record))
-        if rec["scalerank"] is None or rec["scalerank"] > 5:
+        rzh = simp((rec.get("name_zh") or "").strip())
+        ren = (rec.get("name_en") or rec.get("name") or "").strip()
+        rank = rec["scalerank"] if rec["scalerank"] is not None else 99
+        if rank > 5 and (rzh not in EXTRA_RIVERS and ren not in EXTRA_RIVERS):
             continue
         pts_all = []
         shp_pts = sr.shape.points
@@ -192,25 +273,15 @@ def main():
                 pts_all.append(pts)
         if not pts_all:
             continue
-        name = (rec.get("name_zh") or "").strip() or (rec.get("name_en") or rec.get("name") or "").strip()
-        label = name or "无名河"
-        if label not in rkey:
-            rkey[label] = len(rkey) + 1
-        lid = rkey[label]
-        rivers.append({"n": label, "p": pts_all})
-        # 采样到网格
-        for pts in pts_all:
-            for (x1, y1), (x2, y2) in zip(pts[:-1], pts[1:]):
-                steps = max(1, int(max(abs(x2 - x1), abs(y2 - y1)) / 0.12))
-                for s in range(steps + 1):
-                    t = s / steps
-                    lon = x1 + (x2 - x1) * t
-                    lat = y1 + (y2 - y1) * t
-                    x = int((lon - LON0) / CELL)
-                    y = int((LAT0 - lat) / CELL)
-                    if 0 <= x < COLS and 0 <= y < ROWS:
-                        river_cells[y, x] = True
-                        river_label[y, x] = lid
+        name = rzh or simp(ren)
+        # 北美红河与越南红河同名，分开叫
+        if name == "红河" and max(p[0] for seg in pts_all for p in seg) < 0:
+            name = "红河（北美）"
+        name = RIVER_RENAME.get(name, name)
+        add_river(name or "无名河", pts_all)
+
+    for name, coords in MANUAL_RIVERS:
+        add_river(name, [[[round(x, 1), round(y, 1)] for x, y in coords]])
     print("河流 %d 条 / 落格 %d 格" % (len(rivers), int(river_cells.sum())))
 
     # ── 3. 河谷走廊：河流沿线先占 2 格，让“某某河流域”沿河成带 ────
@@ -231,6 +302,32 @@ def main():
             newc[fill] = src[fill]
         rcorr = newc
     print("河谷走廊 %d 格" % int(((rcorr > 0) & land).sum()))
+
+    carve_lids = [lid for lbl, lid in rkey.items() if lbl in CARVE_RIVERS]
+    # 这几条河再放宽一圈，流域才不至于只剩一条细线
+    if carve_lids:
+        for _ in range(1):
+            newc = rcorr.copy()
+            for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                src = np.roll(np.roll(rcorr, dy, axis=0), dx, axis=1)
+                if dy == 1:
+                    src[0, :] = 0
+                elif dy == -1:
+                    src[-1, :] = 0
+                if dx == 1:
+                    src[:, 0] = 0
+                elif dx == -1:
+                    src[:, -1] = 0
+                fill = (newc == 0) & (src > 0) & land & np.isin(src, carve_lids)
+                newc[fill] = src[fill]
+            rcorr = newc
+
+    # 大河的河谷直接切穿平原：否则整条河都陷在平原区块里，形不成“某某河流域”
+    if carve_lids:
+        plain_ids = [rid for rid, r in regions.items() if r["cat"] == "l"]
+        m = (rcorr > 0) & land & np.isin(assigned, plain_ids) & np.isin(rcorr, carve_lids)
+        assigned = np.where(m, 0, assigned).astype(np.uint16)
+        print("河谷切穿平原 %d 格" % int(m.sum()))
 
     # ── 4. 地貌区边界补齐：向空白陆地长 4 格 ────────────────────
     for _ in range(4):
@@ -306,6 +403,26 @@ def main():
             if not (land & (assigned == 0)).any():
                 break
 
+    # ── 4b. 过大的区块按经度带拆开 ──────────────────────────────
+    for sname, bands in SPLITS.items():
+        rid = next((k for k, v in regions.items() if v["name"] == sname), None)
+        if not rid or not (assigned == rid).any():
+            continue
+        ys, xs = np.nonzero(assigned == rid)
+        lons = LON0 + (xs + 0.5) * CELL
+        cat = regions[rid]["cat"]
+        done = 0
+        for lo, hi, sub in bands:
+            sel = (lons >= lo) & (lons < hi)
+            if not sel.any():
+                continue
+            nid = max(regions) + 1
+            regions[nid] = {"id": nid, "cat": cat, "name": sub, "en": sub}
+            assigned[ys[sel], xs[sel]] = nid
+            done += 1
+            print("  拆分 %s ← %d 格（%g—%g°E）" % (sub, int(sel.sum()), lo, hi))
+        print("拆分「%s」为 %d 块" % (sname, done))
+
     # ── 5. 统计、锚点、输出 ─────────────────────────────────────
     keep = set(np.unique(assigned)) - {0}
     out_regions = []
@@ -341,9 +458,60 @@ def main():
     tiny = sum(1 for r in out_regions if r["cells"] < 5)
     print("   （不足 5 格的小块 %d 个）" % tiny)
 
+    # 海域标注：落在水面上的才留（免得标签压到陆地上）
+    # Natural Earth 给的坐标只是大致中心，窄海（红海、波斯湾）容易压到岸上，
+    # 这里在附近找“离岸最远”的水格，把标签挪到海心。
+    wd = np.full((ROWS, COLS), 99, dtype=np.int16)
+    wd[land] = 0
+    reached = land.copy()
+    for step in range(1, 30):
+        nxt = np.zeros_like(reached)
+        for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            s = np.roll(np.roll(reached, dy, axis=0), dx, axis=1)
+            if dy == 1:
+                s[0, :] = False
+            elif dy == -1:
+                s[-1, :] = False
+            if dx == 1:
+                s[:, 0] = False
+            elif dx == -1:
+                s[:, -1] = False
+            nxt |= s
+        nxt &= ~reached
+        if not nxt.any():
+            break
+        wd[nxt] = step
+        reached |= nxt
+
+    def sea_center(lon, lat, radius=8):
+        x0 = int((lon - LON0) / CELL); y0 = int((LAT0 - lat) / CELL)
+        best, bestk = (lon, lat), -1e9
+        for y in range(max(0, y0 - radius), min(ROWS, y0 + radius + 1)):
+            for x in range(max(0, x0 - radius), min(COLS, x0 + radius + 1)):
+                if land[y, x]:
+                    continue
+                k = min(int(wd[y, x]), 8) - 0.06 * (abs(x - x0) + abs(y - y0))
+                if k > bestk:
+                    bestk = k
+                    best = (round(LON0 + (x + 0.5) * CELL, 2), round(LAT0 - (y + 0.5) * CELL, 2))
+        return best
+
+    seas = []
+    for nm, lo, la, kind in SEAS:
+        x = int((lo - LON0) / CELL); y = int((LAT0 - la) / CELL)
+        if not (0 <= x < COLS and 0 <= y < ROWS):
+            print("   !! 海域标注「%s」在网格外" % nm)
+            continue
+        if land[y, x]:
+            lo, la = sea_center(lo, la, 8)
+        else:
+            lo, la = sea_center(lo, la, 3)
+        seas.append({"n": nm, "lon": lo, "lat": la, "k": kind})
+
     payload = {
+        "ver": VER,
         "cols": COLS, "rows": ROWS, "lon0": LON0, "lat0": LAT0, "cell": CELL,
-        "bits": 16, "grid": b64, "regions": out_regions, "rivers": rivers,
+        "bits": 16, "grid": b64, "regions": out_regions, "rivers": rivers, "seas": seas,
     }
     out = os.path.join(ROOT, "js", "geo.js")
     with open(out, "w", encoding="utf-8") as f:
