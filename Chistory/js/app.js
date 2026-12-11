@@ -141,6 +141,70 @@
   var lookup = {};
   var COLORS = {};
 
+  // ── 地理图（独立于所有时间线与世纪刻度）
+  // 数据在 js/geo.js；编辑器里的改动存在 localStorage 的 custom.geo
+  var GEO_VOID = 65534;
+  var GEO_CATS = { m: '山脉', p: '高原', b: '盆地', d: '沙漠', l: '平原', r: '流域' };
+  var GEO_GRAY = { m: 132, p: 106, b: 74, d: 118, l: 92, r: 68 };
+  var GEO = null;
+
+  function decodeU16(str) {
+    var b = decodeB64(str), out = new Uint16Array(b.length >> 1);
+    for (var i = 0; i < out.length; i++) out[i] = b[i * 2] | (b[i * 2 + 1] << 8);
+    return out;
+  }
+  function geoRgb(r) {
+    if (GEO.colors && GEO.colors[r.id]) {
+      var c = hexRgb(GEO.colors[r.id]);
+      if (c) return c;
+    }
+    var g = GEO_GRAY[r.cat] || 92, j = ((r.id * 37) % 13) - 6;
+    var v = Math.max(24, Math.min(200, g + j));
+    return [v, v, v];
+  }
+  (function loadGeo() {
+    var h = location.hash.replace(/^#/, '');
+    if (!h) return;
+    var m = {};
+    h.split('&').forEach(function (kv) { var p = kv.split('='); m[p[0]] = p[1] || ''; });
+    if (m.m !== 'G' || !window.CGeo) return;
+    var slot = m.c === 'c' ? 'c' : 'world';
+    var grid = window.CGeo.grid, regs = window.CGeo.regions, colors = {};
+    // 编辑器「预览」推来的单张快照优先
+    try {
+      var ov = JSON.parse(localStorage.getItem('chistory.editor.override') || 'null');
+      if (ov && ov.kind === 'geo' && ov.slot === slot) {
+        grid = ov.gridBase64; regs = ov.regions; colors = ov.colors || {};
+      } else {
+        var raw = localStorage.getItem('chistory.editor.custom');
+        if (raw) {
+          var p = JSON.parse(raw);
+          var e = p.geo && p.geo[slot];
+          if (e) { grid = e.gridBase64; regs = e.regions; colors = (p.colors && p.colors['geo:' + slot]) || {}; }
+        }
+      }
+    } catch (err) { /* 本地存储不可用时退回 geo.js 原数据 */ }
+    GEO = {
+      slot: slot,
+      ids: decodeU16(grid),
+      colors: colors,
+      regions: regs.map(function (r) {
+        var nm = r.n || r.name || '未命名';
+        var ct = r.c || r.cat || 'l';
+        return {
+          id: r.id, key: nm, name: nm, full: r.full || r.f || '', seat: '',
+          group: ct, cat: ct, lon: r.lon, lat: r.lat,
+          cells: r.cells, km2: r.km2, alias: []
+        };
+      })
+    };
+  })();
+  if (GEO) {
+    ids = GEO.ids;
+    REGIONS = GEO.regions;
+    REGIONS.forEach(function (r) { COLORS[r.id] = geoRgb(r); });
+  }
+
   function indexRegions() {
     byId = {};
     lookup = {};
@@ -218,6 +282,7 @@
   function realTable(c) { return (MODE === 'R' && window.CReal) ? window.CReal[String(c)] : null; }
 
   function mapKey() {
+    if (GEO) return 'geo';
     if (state.c === HAS_MAP_C) return MODE === 'C' ? 'modern' : 'real:21';
     if (isDiverged(state.c)) return CUSTOM_C[String(state.c)] ? 'c:' + state.c : 'blank';
     if (realTable(state.c)) return 'real:' + state.c;
@@ -581,7 +646,7 @@
     var y = Math.floor((LAT0 - lat) / CELL);
     if (x < 0 || y < 0 || x >= COLS || y >= ROWS) return 0;
     var v = ids[y * COLS + x];
-    return v === VOID ? 0 : v;
+    return (!GEO && v === VOID) ? 0 : v;
   }
 
   // ── 底图：颜色 + 海岸线浮雕
@@ -593,6 +658,19 @@
         var i = y * COLS + x;
         var id = ids[i];
         var p = i * 4;
+        if (GEO) {
+          // 地貌图：平涂灰度，不加浮雕，免得跟半透明的底色打架
+          if (!id) {
+            var gn = ((x * 7 + y * 13) % 11 === 0) ? 2 : 0;
+            d[p] = 7 + gn; d[p + 1] = 13 + gn; d[p + 2] = 19 + gn; d[p + 3] = 255;
+          } else if (id === GEO_VOID) {
+            d[p] = 34; d[p + 1] = 36; d[p + 2] = 37; d[p + 3] = 255;
+          } else {
+            var gc = COLORS[id] || [92, 92, 92];
+            d[p] = gc[0]; d[p + 1] = gc[1]; d[p + 2] = gc[2]; d[p + 3] = 255;
+          }
+          continue;
+        }
         if (id === VOID) {
           // 陆地，但这一世纪还没有国家：压暗的石板色，与海区分开
           var m = ((x * 7 + y * 13) % 11 === 0) ? 3 : 0;
@@ -732,6 +810,8 @@
     ctx.clearRect(0, 0, view.w, view.h);
     ctx.imageSmoothingEnabled = false;
 
+    if (GEO) { drawGeoMap(); return; }
+
     if (!hasMap()) { drawBlank(); return; }
 
     ctx.drawImage(base, 0, 0, COLS, ROWS, ox, oy, COLS * s, ROWS * s);
@@ -818,6 +898,104 @@
     ctx.restore();
 
     scaleRead.textContent = '—';
+  }
+
+  // 地理图：灰度地貌区块 + 蓝色河流 + ^ 山脉 / . 沙漠 + 稀疏地名
+  function drawGeoMap() {
+    var s = view.s, ox = view.ox, oy = view.oy;
+    ctx.drawImage(base, 0, 0, COLS, ROWS, ox, oy, COLS * s, ROWS * s);
+
+    if (borderPath) {
+      ctx.save();
+      ctx.translate(ox, oy);
+      ctx.scale(s, s);
+      ctx.lineWidth = 1 / s;
+      ctx.strokeStyle = 'rgba(8, 12, 16,0.34)';
+      ctx.stroke(borderPath);
+      ctx.restore();
+    }
+
+    if (state.hover && state.hover !== state.id) drawOverlay(state.hover, 0.16, 0.5);
+    if (state.id) drawOverlay(state.id, 0.22, 0.9);
+
+    // 经纬网
+    ctx.save();
+    ctx.strokeStyle = 'rgba(232,226,212,0.05)';
+    ctx.lineWidth = 1;
+    for (var lon = -150; lon < 180; lon += 30) {
+      var gx = Math.round(ox + (lon - LON0) / CELL * s) + 0.5;
+      ctx.beginPath(); ctx.moveTo(gx, oy); ctx.lineTo(gx, oy + ROWS * s); ctx.stroke();
+    }
+    for (var lat = -30; lat <= 60; lat += 30) {
+      var gy = Math.round(oy + (LAT0 - lat) / CELL * s) + 0.5;
+      ctx.beginPath(); ctx.moveTo(ox, gy); ctx.lineTo(ox + COLS * s, gy); ctx.stroke();
+    }
+    ctx.restore();
+
+    // 河流
+    if (window.CGeo && window.CGeo.rivers) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(86,150,204,0.92)';
+      ctx.lineWidth = Math.max(1, Math.min(2.2, s * 0.42));
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      window.CGeo.rivers.forEach(function (rv) {
+        rv.p.forEach(function (pts) {
+          ctx.beginPath();
+          for (var k = 0; k < pts.length; k++) {
+            var px = ox + (pts[k][0] - LON0) / CELL * s;
+            var py = oy + (LAT0 - pts[k][1]) / CELL * s;
+            if (k) ctx.lineTo(px, py); else ctx.moveTo(px, py);
+          }
+          ctx.stroke();
+        });
+      });
+      ctx.restore();
+    }
+
+    // 山脉 ^ / 沙漠 .
+    if (s >= 1.2) {
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = Math.max(7, Math.min(11, s * 1.5)) + 'px "SFMono-Regular", Consolas, monospace';
+      var ST = s < 2.5 ? 4 : 2;
+      for (var y = 1; y < ROWS - 1; y += ST) {
+        for (var x = 1; x < COLS - 1; x += ST) {
+          var id = ids[y * COLS + x];
+          if (!id || id === GEO_VOID) continue;
+          var cat = byId[id] && byId[id].cat;
+          if (cat !== 'm' && cat !== 'd') continue;
+          if ((Math.floor(x / ST) * 7 + Math.floor(y / ST) * 13) % 3) continue;
+          var mx = ox + (x + 0.5) * s, my = oy + (y + 0.7) * s;
+          if (mx < ox - 8 || my < oy - 8 || mx > ox + COLS * s + 8 || my > oy + ROWS * s + 8) continue;
+          ctx.fillStyle = cat === 'm' ? 'rgba(236,236,236,0.66)' : 'rgba(216,205,174,0.72)';
+          ctx.fillText(cat === 'm' ? '^' : '.', mx, my);
+        }
+      }
+      ctx.restore();
+    }
+
+    // 地名：只标放得开的大块
+    ctx.save();
+    ctx.font = '10.5px "SFMono-Regular", Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    REGIONS.slice().sort(function (a, b) { return b.cells - a.cells; }).forEach(function (r) {
+      var px = r.cells * s * s;
+      if (px < 1500 && r.id !== state.id) return;
+      var x = ox + (r.lon - LON0) / CELL * s;
+      var y = oy + (LAT0 - r.lat) / CELL * s;
+      if (x < ox || x > ox + COLS * s || y < oy || y > oy + ROWS * s) return;
+      var w = ctx.measureText(r.name).width;
+      ctx.fillStyle = 'rgba(6,9,13,0.62)';
+      ctx.fillText(r.name, x + 0.8, y + 0.8);
+      ctx.fillStyle = 'rgba(238,232,218,0.88)';
+      ctx.fillText(r.name, x, y);
+    });
+    ctx.restore();
+
+    scaleRead.textContent = (CELL * 111.32 / s).toFixed(s > 4 ? 1 : 0).replace(/^0\./, '.') + ' km / px';
   }
 
   function drawLabels(ox, oy, s) {
@@ -1119,10 +1297,12 @@
       nameEl.classList.add('empty');
       mark.textContent = '—';
       facts.innerHTML =
-        '<dt>提示</dt><dd>' + (hasMap()
-          ? '在地图上悬停看区域，点击选中；也可以点下面的索引或纪事。'
-          : '这一世纪没有图。按 C 切到 C 时空、跳到 21 世纪可看区域图，或直接点下面的索引。') + '</dd>' +
-        '<dt>总数</dt><dd>' + REGIONS.length + ' 个区域 · ' + CENTURIES.length + ' 个世纪刻度</dd>';
+        '<dt>提示</dt><dd>' + (GEO
+          ? '地理图独立于时间线：悬停看区块，点击选中，右侧看类别与面积；改名与划区在 map-editor.html 里做。'
+          : (hasMap()
+            ? '在地图上悬停看区域，点击选中；也可以点下面的索引或纪事。'
+            : '这一世纪没有图。按 C 切到 C 时空、跳到 21 世纪可看区域图，或直接点下面的索引。')) + '</dd>' +
+        '<dt>总数</dt><dd>' + REGIONS.length + ' 个' + (GEO ? '地貌区块 · 六类全陆覆盖' : '区域 · ' + CENTURIES.length + ' 个世纪刻度') + '</dd>';
       ul.innerHTML = '<li class="ph">选中一个区域，这里会列出它的全部纪事。</li>';
       axis.innerHTML = '';
       document.getElementById('rCount').textContent = '0';
@@ -1130,6 +1310,23 @@
     }
 
     var r = byId[state.id];
+    if (GEO) {
+      card.classList.remove('idle');
+      nameEl.classList.remove('empty');
+      nameEl.textContent = r.name;
+      mark.textContent = r.cat ? r.cat.toUpperCase() : '—';
+      facts.innerHTML =
+        (r.full ? '<dt>备注</dt><dd>' + r.full + '</dd>' : '') +
+        '<dt>类别</dt><dd><span class="swatch" style="background:rgb(' +
+        (COLORS[r.id] || [120, 120, 120]).join(',') + ')"></span>' + (GEO_CATS[r.cat] || '未分类') + '</dd>' +
+        '<dt>面积</dt><dd>' + fmtArea(r.km2) + '</dd>' +
+        '<dt>格数</dt><dd>' + r.cells + ' 格 · 中心 ' + r.lon + '°, ' + r.lat + '°</dd>' +
+        '<dt>说明</dt><dd>地理图独立于所有时间线，供 C 时空重新命名与划区使用。</dd>';
+      document.getElementById('rCount').textContent = '0';
+      axis.innerHTML = '';
+      ul.innerHTML = '<li class="ph">地理图没有纪事；名称、类别与灰度在 map-editor.html 里改。</li>';
+      return;
+    }
     var g = groupByKey[r.group] || GROUPS[0];
     card.classList.remove('idle');
     nameEl.classList.remove('empty');
@@ -1183,6 +1380,7 @@
   }
 
   function setCentury(c) {
+    if (GEO) return;
     if (CENTURIES.indexOf(c) < 0) return;
     state.c = c;
     ensureMap();
@@ -1244,7 +1442,11 @@
     if (key === currentKey) return;
     currentKey = key;
     state.hover = 0;
-    if (key === 'modern') {
+    if (key === 'geo') {
+      ids = GEO.ids; REGIONS = GEO.regions; indexRegions();
+      COLORS = {};
+      REGIONS.forEach(function (r) { COLORS[r.id] = geoRgb(r); });
+    } else if (key === 'modern') {
       ids = MODERN.ids; REGIONS = MODERN.regions; indexRegions(); buildColors();
     } else if (key === 'blank') {
       ids = new Uint8Array(COLS * ROWS); REGIONS = []; indexRegions(); buildColors();
@@ -1315,6 +1517,7 @@
   }
 
   function setMode(m) {
+    if (GEO) return;
     if (m === MODE) return;
     MODE = m;
     syncModeUI();
@@ -1327,10 +1530,65 @@
     requestDraw();
   }
 
+  // 地理图：没有世纪、没有时空切换，页眉与图版说明一起换掉
+  function geoBoot() {
+    var tl = document.querySelector('.timeline');
+    if (tl) tl.style.display = 'none';
+    var cc = document.querySelector('.century-card');
+    if (cc) cc.style.display = 'none';
+    if (wash) wash.style.opacity = '0';
+    var meta = document.querySelector('.top-meta');
+    if (meta) {
+      meta.innerHTML = '<span><b id="mRegions">' + REGIONS.length + '</b> 个地貌区块</span>' +
+        '<span class="sep">/</span><span><b>' + ((window.CGeo && window.CGeo.rivers) ? window.CGeo.rivers.length : 0) + '</b> 条主要河流</span>' +
+        '<span class="sep">/</span><span class="dim">独立图版 · 不进时间线</span>';
+    }
+    var plate = document.querySelector('.plate-name');
+    if (plate) plate.textContent = 'ORBIS TERRAE · 地貌本';
+    var note = document.getElementById('plateNote');
+    if (note) {
+      note.hidden = false;
+      note.textContent = GEO.slot === 'c' ? 'C 地理地图 · 供 C 时空重新命名' : '山脉 ^ · 沙漠 . · 河流为蓝线，六类地貌全覆盖';
+    }
+    var em = document.querySelector('.brand-text em');
+    if (em) em.textContent = GEO.slot === 'c' ? 'C 地理地图 · 像素地貌' : '世界地貌图 · 像素地理';
+    document.title = 'Chistory · ' + (GEO.slot === 'c' ? 'C 地理地图' : '世界地貌图');
+  }
+
   // ── 区域索引
   function buildIndex() {
     var body = document.getElementById('indexBody');
     body.innerHTML = '';
+    if (GEO) {
+      // 地理图按地貌类别分组
+      [['m', '#8a8a8a'], ['p', '#767676'], ['b', '#5e5e5e'], ['d', '#828282'],
+       ['l', '#6c6c6c'], ['r', '#5a5a5a']].forEach(function (kv) {
+        var regs = REGIONS.filter(function (r) { return r.cat === kv[0]; });
+        if (!regs.length) return;
+        var sec = document.createElement('section');
+        sec.className = 'group';
+        sec.style.setProperty('--gc', kv[1]);
+        var h = document.createElement('h3');
+        h.textContent = GEO_CATS[kv[0]] + ' · ' + regs.length;
+        var chips = document.createElement('div');
+        chips.className = 'chips';
+        regs.slice().sort(function (a, b) { return b.cells - a.cells; }).forEach(function (r) {
+          var chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = 'chip';
+          chip.dataset.id = r.id;
+          chip.dataset.text = (r.name + ' ' + r.full + ' ' + (GEO_CATS[r.cat] || '')).toLowerCase();
+          chip.innerHTML = r.name + '<em>' + r.cells + ' 格</em>';
+          chip.addEventListener('click', function () { select(r.id); flyTo(r); });
+          chips.appendChild(chip);
+        });
+        sec.appendChild(h);
+        sec.appendChild(chips);
+        body.appendChild(sec);
+      });
+      document.getElementById('mRegions').textContent = REGIONS.length;
+      return;
+    }
     GROUPS.forEach(function (g) {
       var regs = REGIONS.filter(function (r) { return r.group === g.k; });
       if (!regs.length) return;
@@ -1436,6 +1694,12 @@
 
   // ── 地址栏状态
   function syncHash() {
+    if (GEO) {
+      var gp = ['m=G', 'c=' + GEO.slot];
+      if (state.id && byId[state.id]) gp.push('r=' + encodeURIComponent(byId[state.id].key));
+      history.replaceState(null, '', '#' + gp.join('&'));
+      return;
+    }
     var parts = ['m=' + MODE, 'c=' + state.c];
     if (state.id && byId[state.id]) parts.push('r=' + encodeURIComponent(byId[state.id].key));
     history.replaceState(null, '', '#' + parts.join('&'));
@@ -1463,6 +1727,7 @@
   // ── 启动
   function boot() {
     readHash();
+    if (GEO) geoBoot();
     syncModeUI();
     buildTimeline();
     layout();

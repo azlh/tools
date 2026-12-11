@@ -10,6 +10,8 @@
 - **前 21 — 前 1 世纪、1 — 19 世纪**（C 时空读作 `C −13 … 13`）：40 个世纪各一张图，每世纪只画已成国的文明；公元前每世纪 9—15 个、公元 1—18 世纪细分到 26—42 个，19 世纪 1850 断面 83 个；部落、人群、文化留白。两套时空共用同一批图；`C 21` 仍是真实时空 14 世纪那张图，`C 22` 起是分岔后的空白（可在编辑器里自建）。
 - **公元 20 世纪**（仅真实时空）：1945 年前后（二战结束、早期去殖民）的政区图，105 个政权；占领区与殖民地仍在占领军/宗主国名下，但**殖民地与宗主国同色、分属不同区域**，按当时殖民辖区拆分（英属印度、法属西非、比属刚果……），不并成宗主国一整块。
 
+此外还有一张**地理图**——不挂在任何时间线上，专门画地貌：河流、山脉、沙漠，以及把全部陆地切成河流流域 / 山脉 / 盆地 / 高原 / 平原 / 沙漠六类区块。它拿基准图的陆海打底，与上面三套数据互不影响，用来给这个时空重新起地名。
+
 
 打开 `index.html` 即可（无需构建、无需服务器，双击也能看）。
 
@@ -41,7 +43,7 @@
 - **换时空**：点 `C`（或按 `C` 键）在真实时空与 C 时空之间切换。C 时空以共和元年（前 841 年）为 0 世纪，刻度读作 −13 … 0 … 28；`0` 那一格即共和元年。历史世纪的图两边通用；现代那套图只在 `C 28` 出现。
 - **看区域**：悬停看名称与中心；点击选中，右侧给出它的构成、中心、面积与该区域跨世纪的完整纪事。
 - **看地图**：滚轮缩放、拖拽平移、双击放大，左下角可复位；放大到一定程度自动显示区域名。
-- **分享**：地址栏会记住当前状态。`#m=C&c=21&r=高卢` 这样的链接可以直接发给别人。
+- **分享**：地址栏会记住当前状态。`#m=C&c=21&r=高卢` 这样的链接可以直接发给别人。`#m=G&c=world` 打开地貌图，`#m=G&c=c` 打开 C 地理地图（都不带时间轴）。
 
 ## 地图编辑器
 
@@ -56,8 +58,19 @@
 - **配色**：历史世纪与政区图沿用项目钉色表与同族取色规则（华夏红、草原橙、伊斯兰青绿、欧洲蓝、南亚紫等），殖民地继承宗主国色相只拉明度，与主程序 `app.js` 一致。
 - **预览 / 推送到前端**：`预览` 只看当前这一张断面（临时快照）；`推送到前端` 把编辑器里改过的全部断面一次写进浏览器本地存储——自定义世纪、平行时空、现代与政区图的改动、基准图、手改配色都在内，直接打开 `index.html` 当前断面查看。两者都不写 `js/` 文件，清掉本地存储即恢复原图。
 - **配色即时保存**：右侧面板改颜色（色块或直接输入 `#rrggbb` / `#rgb`，回车或失焦）会立刻存进本地存储，前端每次载入该断面都套用，不必再点推送；`恢复默认色` 同样即时生效。
-- **导出**：`JSON 备份`（可再导入还原）、`补丁 JS 文件`——现代图输出 `data.edited.js`，历史图输出 `hist.edited.js`，政区图输出 `real.edited.js`，平行时空自定义断面输出 `ccustom.edited.js`，格式与原文件一致，备份原文件后替换即可。
+- **导出**：`JSON 备份`（可再导入还原）、`补丁 JS 文件`——现代图输出 `data.edited.js`，历史图输出 `hist.edited.js`，政区图输出 `real.edited.js`，平行时空自定义断面输出 `ccustom.edited.js`，地貌图输出 `geo.edited.js` / `geo_c.edited.js`，格式与原文件一致，备份原文件后替换即可。
 - 编辑器内的改动即时写入浏览器本地存储，刷新或重开编辑器都能接着改；「还原本图原始数据」清除当前断面的本地副本、回到源文件。现代区域表的只读快照见 `docs/c28-regions.csv`，由 `scripts/export_regions_csv.py` 生成。
+
+## 地理图（独立图版）
+
+时间点下拉里，`基准图` 之后还有两项：`地理图 · 世界地貌` 与 `地理图 · C 地理地图`。这是与三条时间轴并列的另一套图，**不参与任何世纪切换**，前端用 `index.html#m=G&c=world`（或 `c=c`）直接打开，页眉会换成「独立图版 · 不进时间线」。
+
+- **六类，铺满全部陆地**：河流流域、山脉、盆地、高原、平原、沙漠。世界陆海取自 `js/base.js`，60805 格陆地没有一格留空，连格陵兰、北极群岛这类大岛也按平原收录（大于 20 格）。生成时按 `平原 < 盆地 < 高原 < 沙漠 < 山脉` 的优先级叠放，所以山脉压在高原上、高原压在盆地上。
+- **灰度半透明**：六类各有一个基准灰（山脉 132、高原 106、盆地 74、沙漠 118、平原 92、流域 68），同一类的不同区块再上下抖动 ±6，全部是纯灰度、没有色相，一眼能看出"这是待命名的地方"而不是已定名的国家。选中区块同样给半透明遮罩，所以上色之后底下的类别仍看得出来。
+- **参考层**：`地理参考层（河流 / ^ / .）` 勾选框控制——蓝色细线画 281 条主要河流（自然地球 10m，`scalerank ≤ 5`，简化后 2526 个点），山脉区块撒 `^`、沙漠区块撒 `.`；符号密度随缩放变（缩小 4 格一个、放大 2 格一个），并按格号取哈希打散，不会糊成一片斜纹。
+- **改起来和其它图一样**：左侧列表按六类分组，右侧面板可改名、改地貌类别（换类别只改归类与基准灰，不动格子）、写备注、单区块调灰度（色板或 `#rrggbb`）、重算锚点、恢复默认灰；`画笔` 里逐格重划，`新增地貌区` / `删除地貌区` 增删区块，撤销恢复照旧。全部即时落本地存储，`预览` / `推送到前端` 与其它图同一套机制。
+- **C 地理地图是副本**：两个槽位并列，`复制` 按钮在它们之间整张互拷。第一次打开 `C 地理地图` 时会自动从世界图复制一份，之后两边各自改各自的——世界图留作底本，C 地理地图用来做新时空的地理新命名与区域调整。
+- **区号是 16 位**：地貌图有 600 个区块，超出 `Uint8Array` 的 255 上限，所以网格用 `Uint16Array`（`js/geo.js` 载荷里 `bits:16`），`map-editor.html` 与 `app.js` 都按位数解码；地貌图内部另用 `65534` 表示"无归属陆地"，避开与真实区块号冲突。
 
 ## 目录
 
@@ -69,6 +82,7 @@ js/data.js              现代底图数据（build_map.py 生成，勿手改）
 js/base.js              全局陆海基准（build_base.py 生成）：0 = 水域（含湖泊），1 = 陆地
 js/hist.js              历史世纪底图（build_hist.py 生成，勿手改）
 js/real.js              20、21 世纪政区图（build_real.py 生成，勿手改）
+js/geo.js               地貌图（build_geo.py 生成）：六类区块 + 河流线，uint16 网格
 js/chronicle.js         纪事数据，[世纪, 区域, 一句话]
 js/app.js               绘制、交互、面板、时间轴
 scripts/build_map.py    现代底图构建（Natural Earth → 0.5° 像素网格）
@@ -76,6 +90,7 @@ scripts/build_base.py   全局陆海基准构建（补岛、补漏格、把大�
 scripts/apply_base.py   把基准套到 data.js / hist.js / real.js，只动水陆、不动政权
 scripts/build_hist.py   历史世纪底图构建（地块多边形 → 0.5° 像素网格）
 scripts/build_real.py   20、21 世纪政区图构建（逐国边界 → 0.5° 像素网格）
+scripts/build_geo.py    地貌图构建（Natural Earth 10m 地貌区 + 河流 → js/geo.js）
 scripts/export_regions_csv.py  导出 C28 区域表 CSV（docs/c28-regions.csv）
 scripts/make_readme.py  由 data.js 生成本文件里的区域清单
 scripts/geodata/        原始地理数据（不入库，见下）
@@ -339,6 +354,7 @@ python scripts/build_hist.py    # 输出 js/hist.js
 python scripts/build_real.py    # 输出 js/real.js
 python scripts/build_base.py    # 输出 js/base.js（陆海基准）
 python scripts/apply_base.py    # 把基准套到上面三张图（只改水陆，政权不动）
+python scripts/build_geo.py     # 输出 js/geo.js（地貌图，含六类区块与河流线）
 python scripts/make_readme.py   # 刷新本文件里的区域清单
 ```
 
@@ -352,6 +368,13 @@ curl -L https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/ge
 ```
 
 （后两个在部分网络下会被重置，可以换镜像或手动下载。）
+
+`build_geo.py` 另外要两个 Natural Earth **10m** 文件（同样不入库）：
+
+```bash
+curl -L https://naciscdn.org/naturalearth/10m/cultural/ne_10m_geography_regions_polys.zip -o scripts/geodata/geo_regions.zip
+curl -L https://naciscdn.org/naturalearth/10m/physical/ne_10m_rivers_lake_centerlines.zip -o scripts/geodata/rivers.zip
+```
 
 要改区域归属，只需要动 `build_map.py` 里的 `RULES` 列表：每行 `(区域名, 几何)`，后面的覆盖前面的。所以铺满整块的大区域要写在前面，挖出来的小区域写在后面——占城（整个越南）必须排在交趾（越南北部）之前，反过来交趾会被吃成 0 格。
 
@@ -383,6 +406,7 @@ python scripts/audit.py
 
 - 海岸线与国界：Natural Earth 1:50m（public domain），经 world-atlas 打包为 TopoJSON。
 - 一级行政区：Natural Earth 1:50m admin-1。
+- 地貌区与河流：Natural Earth 1:10m geography regions / rivers（public domain），地貌区只取有明确范围的那几类（range、plateau、basin、desert、plain/lowland/delta/valley、peninsula/isthmus、tundra/wetlands），其余（continent、coast、geoarea、lake）不参与分区。
 - 纪事为手写整理，尽量取通行的年代断限，一句话一条，不作展开。
 - 历史世纪的疆域是按通行断代做的**示意图**，不是考古复原，边界精度只够看此消彼长的走势。
 

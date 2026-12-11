@@ -56,6 +56,7 @@
   <h1>地图编辑器</h1>
   <span class="hint">任意时间点 · 改名 / 上色 / 逐格重划 / 增删文明 · 离线可用，导出后才写回文件</span>
   <span style="flex:1"></span>
+  <label class="tool" id="lblGeoLayer" style="display:none"><input type="checkbox" id="toggleGeo" checked> 地理参考层（河流 / ^ / .）</label>
   <label class="tool"><input type="checkbox" id="toggleLabel" checked> 显示地名</label>
 </header>
 <main>
@@ -129,6 +130,7 @@
 <script src="js/base.js"></script>
 <script src="js/hist.js"></script>
 <script src="js/real.js"></script>
+<script src="js/geo.js"></script>
 <script>
 const COLS = 720, ROWS = 280, LON0 = -180, LAT0 = 84, CELL = 0.5, VOID = 255;
 const GROUPS = {
@@ -140,8 +142,15 @@ const GROUPS = {
 const AM_WEST = {"北美西部":1,"墨西哥":1,"尤卡坦":1,"大哥伦比亚":1,"印加":1,"阿根廷":1};
 const AM_EAST = {"巴西":1,"圭亚那":1,"加勒比":1,"北美东部":1,"地盾":1};
 
+// ── 地理图（独立于所有时间线）──────────────────────────────────────────
+// 六类地貌：山脉 / 高原 / 盆地 / 沙漠 / 平原 / 河流域，全部为半透明感的灰度，
+// 后端只做命名与区域调整，颜色可逐块改。
+const GEO_VOID = 65534;
+const GEO_CATS = {m:"山脉", p:"高原", b:"盆地", d:"沙漠", l:"平原", r:"流域"};
+const GEO_GRAY = {m:132, p:106, b:74, d:118, l:92, r:68};
+
 // ── 当前载入状态 ────────────────────────────────────────────────────────
-let kind = "modern";        // modern | hist | real
+let kind = "modern";        // modern | hist | real | c | base | geo
 let slot = "modern";
 let ids = new Uint8Array(COLS*ROWS);
 let regions = [];
@@ -160,6 +169,19 @@ let regionColor={};
 // ── 编解码 ──────────────────────────────────────────────────────────────
 function decodeB64(str){const s=atob(str||"");const a=new Uint8Array(s.length);for(let i=0;i<s.length;i++)a[i]=s.charCodeAt(i);return a;}
 function encodeB64(a){let s="";const c=0x8000;for(let i=0;i<a.length;i+=c)s+=String.fromCharCode.apply(null,a.subarray(i,i+c));return btoa(s);}
+// 地理图区域数超过 255，网格用 16 位（小端）另存一套编解码
+function decodeU16(str){
+  const b=decodeB64(str), out=new Uint16Array(b.length>>1);
+  for(let i=0;i<out.length;i++)out[i]=b[i*2]|(b[i*2+1]<<8);
+  return out;
+}
+function encodeU16(a){
+  const b=new Uint8Array(a.length*2);
+  for(let i=0;i<a.length;i++){b[i*2]=a[i]&255;b[i*2+1]=(a[i]>>8)&255;}
+  return encodeB64(b);
+}
+function newGrid(){return kind==="geo"?new Uint16Array(COLS*ROWS):new Uint8Array(COLS*ROWS);}
+function fromGrid(arr){return kind==="geo"?Uint16Array.from(arr):Uint8Array.from(arr);}
 function decodeRLE(str){const a=new Uint8Array(COLS*ROWS);let p=0;(str||"").split(",").forEach(kv=>{if(!kv)return;const i=kv.indexOf(":");const id=+kv.slice(0,i),n=+kv.slice(i+1);a.fill(id,p,p+n);p+=n;});return a;}
 function encodeRLE(a){const out=[];let prev=a[0],cnt=1;for(let i=1;i<a.length;i++){if(a[i]===prev)cnt++;else{out.push(prev+":"+cnt);prev=a[i];cnt=1;}}out.push(prev+":"+cnt);return out.join(",");}
 
@@ -168,12 +190,12 @@ function normHist(r){return {id:r.id,key:r.n,name:r.n,full:r.f,seat:r.s,group:r.
 
 // ── 自定义时间点（存 localStorage，随预览一起生效）──────────────────────
 // hist: 真实时空新增/覆盖的世纪断面；c: 平行时空（C22 起）断面；delHist/delC: 删除记录
-let custom={hist:{},c:{},delHist:[],delC:[],base:null,colors:{},slots:{}};
+let custom={hist:{},c:{},delHist:[],delC:[],base:null,colors:{},slots:{},geo:{}};
 function loadCustom(){
   try{
     const raw=localStorage.getItem("chistory.editor.custom");
-    if(raw){const p=JSON.parse(raw);custom={hist:p.hist||{},c:p.c||{},delHist:p.delHist||[],delC:p.delC||[],base:p.base||null,colors:p.colors||{},slots:p.slots||{}};}
-  }catch(e){custom={hist:{},c:{},delHist:[],delC:[],base:null,colors:{},slots:{}};}
+    if(raw){const p=JSON.parse(raw);custom={hist:p.hist||{},c:p.c||{},delHist:p.delHist||[],delC:p.delC||[],base:p.base||null,colors:p.colors||{},slots:p.slots||{},geo:p.geo||{}};}
+  }catch(e){custom={hist:{},c:{},delHist:[],delC:[],base:null,colors:{},slots:{},geo:{}};}
   if(custom.base){
     const b=Uint8Array.from(decodeB64(custom.base));
     if(b.length===COLS*ROWS)globalBase=b;
@@ -204,6 +226,9 @@ function slotLabel(k){
 }
 function fullLabel(k,s){
   if(s==="base") return "基准图 · 全局陆海底层（base.js，无政权）";
+  if(s==="geo") return k==="c"
+    ? "C地理地图 · 地貌副本（独立于时间线，供 C 时空重新命名）"
+    : "地理图 · 世界地貌（geo.js，独立于时间线）";
   if(s==="c") return "平行时空 · "+cLabel(k)+" 世纪（内部第 "+k+" 世纪）";
   if(s==="modern") return slotLabel("modern");
   if(s==="real") return slotLabel(k);
@@ -267,6 +292,13 @@ function confirmOnce(){
   return confirm("你在把水域补成陆地。确认这是新岛屿或画错的格子，而不是误刷？\n（只提示这一次）");
 }
 
+function normGeo(r){return {id:r.id,key:"",name:r.n,full:"",seat:"",group:"",cat:r.c||"l",lon:r.lon,lat:r.lat,cells:r.cells,km2:r.km2,alias:[]};}
+function geoSource(){
+  // 世界地貌图的原始数据（js/geo.js）
+  if(!window.CGeo) return {grid:new Uint16Array(COLS*ROWS),regions:[]};
+  return {grid:decodeU16(window.CGeo.grid),regions:window.CGeo.regions.map(normGeo)};
+}
+
 function loadSlot(kind_, slot_){
   kind=kind_; slot=slot_;
   overrides=Object.assign({},custom.colors[slotKey(kind_,slot_)]||{});
@@ -277,6 +309,21 @@ function loadSlot(kind_, slot_){
     ids=new Uint8Array(COLS*ROWS);
     for(let i=0;i<ids.length;i++)ids[i]=globalBase[i]?VOID:0;
     regions=[];
+  }else if(kind==="geo"){
+    let e=custom.geo[slot_];
+    if(!e){
+      const src=geoSource();
+      ids=Uint16Array.from(src.grid);
+      regions=JSON.parse(JSON.stringify(src.regions));
+      // C地理地图第一次打开时，从世界地貌图复制一份出来，独立存档
+      if(slot_==="c"){
+        custom.geo.c={gridBase64:encodeU16(ids),regions:JSON.parse(JSON.stringify(regions))};
+        saveCustom();
+      }
+    }else{
+      ids=decodeU16(e.gridBase64);
+      regions=JSON.parse(JSON.stringify(e.regions));
+    }
   }else if(kind==="modern"){
     const e=custom.slots[slotKey("modern","modern")];
     if(e){
@@ -312,11 +359,18 @@ function loadSlot(kind_, slot_){
     }
   }
   regions.forEach(r=>byId[r.id]=r);
-  if(kind!=="base"){applyBaseTo(ids);recountCells();}
+  if(kind!=="base"&&kind!=="geo"){applyBaseTo(ids);}
+  if(kind!=="base")recountCells();
   document.getElementById("btnApplyBase").style.display = kind==="base" ? "" : "none";
+  document.getElementById("lblGeoLayer").style.display = kind==="geo" ? "" : "none";
+  // 地理图没有“文明/时间”概念，按钮文案跟着换
+  document.getElementById("btnAdd").textContent = kind==="geo" ? "＋ 新增地貌区" : "＋ 新增文明";
+  document.getElementById("btnDelete").textContent = kind==="geo" ? "删除地貌区" : "删除文明";
   fitView(); render(); renderList(); renderInspector();
   document.getElementById("foot").textContent=kind==="base"
     ? `已载入：${fullLabel(slot,kind)} · 陆地 ${Array.prototype.reduce.call(ids,(a,v)=>a+(v?1:0),0)} 格`
+    : kind==="geo"
+    ? `已载入：${fullLabel(slot,kind)} · ${regions.length} 个地貌区块 · 河流 ${(window.CGeo?window.CGeo.rivers.length:0)} 条`
     : `已载入：${fullLabel(slot,kind)} · ${regions.length} 个文明`;
 }
 
@@ -492,6 +546,11 @@ function hexToRgb(h){return [parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16)
 function rgbToHex(a){return "#"+a.map(v=>v.toString(16).padStart(2,"0")).join("");}
 function regionRGB(r){
   if(overrides[r.id])return hexToRgb(overrides[r.id]);
+  if(kind==="geo"){
+    const g=GEO_GRAY[r.cat]||92, j=((r.id*37)%13)-6;
+    const v=Math.max(24,Math.min(200,g+j));
+    return [v,v,v];
+  }
   if(kind!=="modern"){
     const t=HIST_COLORS[r.name];
     if(t)return hsl2rgb(t[0],t[1],t[2]);
@@ -508,8 +567,21 @@ function colorOf(r){return regionColor[r.id]||regionRGB(r);}
 function render(){
   buildRegionColors();
   const img=offCtx.createImageData(COLS,ROWS), d=img.data;
+  const geo=kind==="geo";
   for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++){
     const i=y*COLS+x,id=ids[i],p=i*4;
+    if(geo){
+      if(id===0){                      // 水域
+        const n=((x*7+y*13)%11===0)?2:0;
+        d[p]=7+n;d[p+1]=13+n;d[p+2]=19+n;d[p+3]=255;
+      }else if(id===GEO_VOID){         // 无归属陆地
+        d[p]=34;d[p+1]=36;d[p+2]=37;d[p+3]=255;
+      }else{
+        const col=regionColor[id]||[92,92,92];
+        d[p]=col[0]; d[p+1]=col[1]; d[p+2]=col[2]; d[p+3]=255;
+      }
+      continue;
+    }
     if(id===VOID){
       // 基准图只用两种状态，陆地调亮一些，方便逐格改海岸线
       const m=((x*7+y*13)%11===0)?4:0;
@@ -523,6 +595,7 @@ function render(){
   }
   offCtx.putImageData(img,0,0);
   drawView();
+  if(kind==="geo"&&document.getElementById("toggleGeo").checked) drawGeoLayer();
   if(document.getElementById("toggleLabel").checked) drawLabels();
 }
 function drawView(){
@@ -532,11 +605,52 @@ function drawView(){
   ctx.imageSmoothingEnabled=false;
   ctx.drawImage(off,0,0);
 }
+
+// ── 地理参考层：蓝线画河，^ 标山脉，. 标沙漠 ──────────────────────────
+function drawGeoLayer(){
+  const sc=view.scale;
+  ctx.setTransform(1,0,0,1,0,0);
+  const X=x=>x*sc+view.ox, Y=y=>y*sc+view.oy;
+  // 河流
+  if(window.CGeo){
+    ctx.strokeStyle="#3d84c6"; ctx.lineWidth=Math.max(1,Math.min(2.4,sc*0.5));
+    ctx.lineJoin="round"; ctx.lineCap="round";
+    window.CGeo.rivers.forEach(r=>r.p.forEach(pts=>{
+      ctx.beginPath();
+      for(let k=0;k<pts.length;k++){
+        const x=X((pts[k][0]-LON0)/CELL), y=Y((LAT0-pts[k][1])/CELL);
+        if(k)ctx.lineTo(x,y); else ctx.moveTo(x,y);
+      }
+      ctx.stroke();
+    }));
+  }
+  // 山脉 ^ / 沙漠 .（只在放得够大时画，免得糊成一片）
+  if(sc>=1.2){
+    const cat={}; regions.forEach(r=>{cat[r.id]=r.cat;});
+    ctx.textAlign="center"; ctx.textBaseline="middle";
+    ctx.font=Math.max(7,Math.min(11,sc*1.6))+"px Consolas,monospace";
+    const ST=sc<2.5?4:2;
+    for(let y=1;y<ROWS-1;y+=ST)for(let x=1;x<COLS-1;x+=ST){
+      const id=ids[y*COLS+x]; if(!id||id===GEO_VOID)continue;
+      const c=cat[id]; if(c!=="m"&&c!=="d")continue;
+      if((Math.floor(x/ST)*7+Math.floor(y/ST)*13)%3)continue;
+      const px=X(x+0.5), py=Y(y+0.7);
+      if(px<-10||py<-10||px>canvas.width+10||py>canvas.height+10)continue;
+      ctx.fillStyle=c==="m"?"rgba(236,236,236,0.62)":"rgba(216,205,174,0.68)";
+      ctx.fillText(c==="m"?"^":".",px,py);
+    }
+    ctx.textAlign="start"; ctx.textBaseline="alphabetic";
+  }
+}
 function drawLabels(){
   ctx.setTransform(1,0,0,1,0,0);
   ctx.font="10px sans-serif"; ctx.textBaseline="middle";
+  // 地貌区块太密，放大了再标名字，免得糊成一片
+  const geo=kind==="geo";
+  if(geo&&view.scale<3.2)return;
   regions.forEach(r=>{
     if(!r.cells)return;
+    if(geo&&r.cells<4)return;
     const x=(r.lon-LON0)/CELL, y=(LAT0-r.lat)/CELL;
     if(x<0||x>=COLS||y<0||y>=ROWS)return;
     ctx.fillStyle="rgba(6,9,13,0.7)"; ctx.fillText(r.name,x*view.scale+view.ox+2,y*view.scale+view.oy+1);
@@ -633,14 +747,15 @@ const listEl=document.getElementById("list");
 function renderList(){
   const q=document.getElementById("q").value.trim().toLowerCase();
   listEl.innerHTML="";
-  regions.filter(r=>!q||(r.name+" "+r.seat+" "+r.full).toLowerCase().includes(q))
+  regions.filter(r=>!q||(r.name+" "+r.seat+" "+r.full+" "+(GEO_CATS[r.cat]||"")).toLowerCase().includes(q))
     .sort((a,b)=>b.cells-a.cells)
     .forEach(r=>{
       const div=document.createElement("div");
       div.className="chip"+(r.id===selected?" on":"");
       const c=rgbToHex(colorOf(r));
+      const sub=kind==="geo"?(GEO_CATS[r.cat]||""):(r.seat||"");
       div.innerHTML=`<span class="swatch" style="background:${c}"></span>
-        <span class="nm">${esc(r.name)}</span><span class="se">${esc(r.seat||"")}</span>`;
+        <span class="nm">${esc(r.name)}</span><span class="se">${esc(sub)}</span>`;
       div.onclick=()=>select(r.id);
       listEl.appendChild(div);
     });
@@ -650,11 +765,16 @@ function esc(s){return String(s??"").replace(/[&<>"]/g,m=>({"&":"&amp;","<":"&lt
 const inspector=document.getElementById("inspector");
 function select(id){selected=id;renderList();renderInspector();render();
   const r=byId[id];
-  document.getElementById("foot").textContent=r?`已选：${r.name}（${GROUPS[r.group]?GROUPS[r.group].label:r.group} · ${r.cells} 格）`:"未选择";
+  document.getElementById("foot").textContent=r?`已选：${r.name}（${regionSub(r)} · ${r.cells} 格）`:"未选择";
+}
+function regionSub(r){
+  if(kind==="geo")return GEO_CATS[r.cat]||"未分类";
+  return GROUPS[r.group]?GROUPS[r.group].label:r.group;
 }
 function renderInspector(){
   const r=byId[selected];
-  if(!r){inspector.innerHTML='<div class="empty">在地图或左侧列表选择一个文明</div>';return;}
+  if(!r){inspector.innerHTML='<div class="empty">'+(kind==="geo"?"在地图或左侧列表选择一个地貌区块":"在地图或左侧列表选择一个文明")+'</div>';return;}
+  if(kind==="geo"){renderInspectorGeo(r);return;}
   const c=rgbToHex(colorOf(r));
   inspector.innerHTML=`
     <div class="field"><label>名称（重命名）</label><input id="fName" value="${esc(r.name)}" /></div>
@@ -708,12 +828,62 @@ function renderInspector(){
   document.getElementById("fAnchor").onclick=()=>{recalcAnchor(r);render();renderInspector();commitCustom();};
 }
 
+// 地理图区块：改名 / 换类别 / 改灰度 / 写备注，其余与文明一致
+function renderInspectorGeo(r){
+  const c=rgbToHex(colorOf(r));
+  const opts=Object.keys(GEO_CATS).map(k=>`<option value="${k}" ${k===r.cat?"selected":""}>${k} · ${GEO_CATS[k]}</option>`).join("");
+  inspector.innerHTML=`
+    <div class="field"><label>名称（重命名）</label><input id="fName" value="${esc(r.name)}" /></div>
+    <div class="field"><label>地貌类别</label><select id="fCat">${opts}</select></div>
+    <div class="field"><label>备注 / 新时空命名</label><textarea id="fFull" placeholder="例：C 时空改名、所属大陆、命名依据…">${esc(r.full)}</textarea></div>
+    <div class="field"><label>灰度</label>
+      <div class="color-row">
+        <input type="color" id="fColor" value="${c}" />
+        <input type="text" id="fHex" value="${c}" maxlength="7" spellcheck="false" placeholder="#rrggbb" style="flex:1;font-family:Consolas,monospace" />
+      </div>
+      <div class="meta">默认按类别给灰度（山脉 ${GEO_GRAY.m} / 高原 ${GEO_GRAY.p} / 盆地 ${GEO_GRAY.b} / 沙漠 ${GEO_GRAY.d} / 平原 ${GEO_GRAY.l} / 流域 ${GEO_GRAY.r}），可逐块覆盖</div>
+      <div class="meta">锚点：${r.lon}, ${r.lat} · ${r.cells} 格 · ${r.km2} km²</div>
+      <div style="margin-top:6px"><button id="fColorReset" type="button">恢复默认灰</button> <button id="fAnchor" type="button">重算锚点</button></div>
+    </div>`;
+  document.getElementById("fName").onfocus=pushUndo;
+  document.getElementById("fFull").onfocus=pushUndo;
+  document.getElementById("fColor").onfocus=pushUndo;
+  document.getElementById("fHex").onfocus=pushUndo;
+  document.getElementById("fName").oninput=e=>{r.name=e.target.value;renderList();render();};
+  document.getElementById("fFull").oninput=e=>{r.full=e.target.value;};
+  document.getElementById("fCat").onchange=e=>{r.cat=e.target.value;delete overrides[r.id];persistColors();render();renderList();renderInspector();commitCustom();};
+  ["fName","fFull"].forEach(id=>{const el=document.getElementById(id);el.onblur=commitCustom;});
+  document.getElementById("fColor").oninput=e=>{applyHex(e.target.value);};
+  const hexEl=document.getElementById("fHex");
+  function normHex(v){
+    v=String(v||"").trim();
+    if(!v)return null;
+    if(v[0]!=="#")v="#"+v;
+    if(/^#[0-9a-fA-F]{3}$/.test(v))v="#"+v.slice(1).split("").map(ch=>ch+ch).join("");
+    return /^#[0-9a-fA-F]{6}$/.test(v)?v.toLowerCase():null;
+  }
+  function applyHex(v){
+    const h=normHex(v); if(!h)return false;
+    overrides[r.id]=h; persistColors();
+    render(); renderList();
+    const pick=document.getElementById("fColor"), txt=document.getElementById("fHex");
+    if(pick)pick.value=h; if(txt)txt.value=h;
+    return true;
+  }
+  hexEl.onchange=e=>{
+    if(!applyHex(e.target.value)){e.target.value=rgbToHex(colorOf(r));alert("颜色代码格式应为 #rrggbb 或 #rgb");}
+  };
+  hexEl.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();hexEl.blur();}};
+  document.getElementById("fColorReset").onclick=()=>{delete overrides[r.id];persistColors();renderInspector();render();};
+  document.getElementById("fAnchor").onclick=()=>{recalcAnchor(r);render();renderInspector();commitCustom();};
+}
+
 // ── 历史栈（撤销 / 恢复）─────────────────────────────────────────────────
 function snapshot(){return {ids:Array.from(ids),regions:JSON.parse(JSON.stringify(regions)),selected,overrides:{...overrides}};}
 function pushUndo(){undoStack.push(snapshot());if(undoStack.length>60)undoStack.shift();redoStack=[];}
 function reindex(){Object.keys(byId).forEach(k=>delete byId[k]);regions.forEach(r=>byId[r.id]=r);}
 function restore(s){
-  ids=Uint8Array.from(s.ids);
+  ids=fromGrid(s.ids);
   regions=JSON.parse(JSON.stringify(s.regions));
   overrides={...s.overrides}; selected=s.selected; reindex();
   persistColors();
@@ -726,22 +896,23 @@ function redo(){if(!redoStack.length)return;undoStack.push(snapshot());restore(r
 function applyCell(i,brush){
   if(brush.kind==="none")return;
   const old=ids[i];
+  const geo=kind==="geo", empty=geo?GEO_VOID:VOID;
   let next;
   if(brush.kind==="sea")next=0;
-  else if(brush.kind==="land")next=VOID;
+  else if(brush.kind==="land")next=empty;
   else if(brush.kind==="civ"){
     // 刷入文明：只在陆地上（有主、无主都行），水域一律跳过
     if(old===0)return;
     if(!byId[brush.id])return;
     next=brush.id;
   }else{ // civNew：只落在无主陆地
-    if(old!==VOID)return;
+    if(old!==empty)return;
     if(!byId[brush.id])return;
     next=brush.id;
   }
   if(old===next)return;
-  if(old>0&&old!==VOID&&byId[old])byId[old].cells--;
-  if(next>0&&next!==VOID&&byId[next])byId[next].cells++;
+  if(old>0&&old!==empty&&byId[old])byId[old].cells--;
+  if(next>0&&next!==empty&&byId[next])byId[next].cells++;
   ids[i]=next;
 }
 function paintAt(x,y,brush){
@@ -754,24 +925,29 @@ function paintAt(x,y,brush){
   }
   render();renderList();
   const r=byId[selected];
-  document.getElementById("foot").textContent=r?`已选：${r.name}（${GROUPS[r.group]?GROUPS[r.group].label:r.group} · ${r.cells} 格）`:"";
+  document.getElementById("foot").textContent=r?`已选：${r.name}（${regionSub(r)} · ${r.cells} 格）`:"";
 }
 function maxId(){return regions.reduce((m,r)=>Math.max(m,r.id),0);}
 function addRegion(){
   pushUndo();
   const id=maxId()+1;
-  const r={id,key:"",name:"新文明",full:"",seat:"",group:"EU",lon:30,lat:30,cells:0,km2:0,alias:[]};
+  const r=kind==="geo"
+    ? {id,key:"",name:"新地貌区",full:"",seat:"",group:"",cat:"l",lon:30,lat:30,cells:0,km2:0,alias:[]}
+    : {id,key:"",name:"新文明",full:"",seat:"",group:"EU",lon:30,lat:30,cells:0,km2:0,alias:[]};
   regions.push(r); byId[id]=r;
   select(id);
   commitCustom();
   document.getElementById("mode").value="paint";
-  document.getElementById("foot").textContent=`已新增「${r.name}」，切到刷入模式后在地图上点格上色`;
+  document.getElementById("foot").textContent=kind==="geo"
+    ? `已新增「${r.name}」，选好类别后在地图上刷格圈定范围`
+    : `已新增「${r.name}」，切到刷入模式后在地图上点格上色`;
 }
 function deleteRegion(){
   const r=byId[selected]; if(!r)return;
-  if(!confirm(`删除「${r.name}」？其格子将变回无国陆地。`))return;
+  if(!confirm(kind==="geo"?`删除「${r.name}」？其格子会变成无归属陆地。`:`删除「${r.name}」？其格子将变回无国陆地。`))return;
   pushUndo();
-  for(let i=0;i<ids.length;i++)if(ids[i]===r.id)ids[i]=VOID;
+  const empty=kind==="geo"?GEO_VOID:VOID;
+  for(let i=0;i<ids.length;i++)if(ids[i]===r.id)ids[i]=empty;
   regions=regions.filter(x=>x.id!==r.id); delete byId[r.id];
   selected=0; render();renderList();renderInspector();
   commitCustom();
@@ -797,6 +973,8 @@ function fillSlotSelect(){
   sel.innerHTML="";
   const mk=(v,label,group)=>{const o=document.createElement("option");o.value=group+"|"+v;o.textContent=label;sel.appendChild(o);};
   mk("base",fullLabel("base","base"),"base");
+  mk("world",fullLabel("world","geo"),"geo");
+  mk("c",fullLabel("c","geo"),"geo");
   mk("modern",fullLabel("modern","modern"),"modern");
   const seen={};
   histBaseKeys().forEach(k=>{seen[k]=1;mk(k,fullLabel(k,"hist"),"hist");});
@@ -842,6 +1020,16 @@ function landMask(){
 }
 function copySlot(){
   if(kind==="base"){alert("基准图不复制");return;}
+  if(kind==="geo"){
+    // 地理图只有两份：世界地貌图 ↔ C地理地图
+    const to=slot==="c"?"world":"c";
+    if(!confirm(`把当前「${fullLabel(slot,"geo")}」整张复制为「${fullLabel(to,"geo")}」？\n目标会覆盖，河流层与符号层不受影响。`))return;
+    custom.geo[to]={gridBase64:encodeU16(ids),regions:JSON.parse(JSON.stringify(regions))};
+    saveCustom();
+    loadSlot("geo",to); fillSlotSelect();
+    document.getElementById("foot").textContent=`已复制为「${fullLabel(to,"geo")}」（${regions.length} 个地貌区块）`;
+    return;
+  }
   const raw=prompt(`把「${fullLabel(slot,kind)}」复制到新时间点\n真实时空：写世纪数字（-5 / 15）\n平行时空：写 C+世纪（C22 及以后）`,"C22");
   if(raw===null)return;
   const r=parseSlotName(raw);
@@ -862,6 +1050,7 @@ function copySlot(){
   document.getElementById("foot").textContent=`已复制到 ${fullLabel(key,kd)}（${regions.length} 个文明），可直接在上面改`;
 }
 function newSlot(){
+  if(kind==="geo"){alert("地理图只有「世界地理图」和「C地理地图」两张，用「复制」在两者之间拷贝即可");return;}
   const raw=prompt("新建时间点\n真实时空：写世纪数字，公元前加负号（如 -5、15）\n平行时空：写 C+世纪（如 C22，只能 C22 及以后）","C22");
   if(raw===null)return;
   const r=parseSlotName(raw);
@@ -877,6 +1066,14 @@ function newSlot(){
 function delSlot(){
   if(kind==="modern"){alert("现代区域图是基准图版，不能删除");return;}
   const label=fullLabel(slot,kind);
+  if(kind==="geo"){
+    if(!confirm(`删除「${label}」？\n世界地理图会退回 js/geo.js 原始数据；C地理地图会退回世界地理图的副本。`))return;
+    delete custom.geo[slot];
+    saveCustom(); fillSlotSelect();
+    loadSlot("geo",slot); fillSlotSelect();
+    document.getElementById("foot").textContent=`已还原「${label}」`;
+    return;
+  }
   if(!confirm(`删除时间点「${label}」？该断面的图会从前端隐藏。`))return;
   if(kind==="c"){
     delete custom.c[slot];
@@ -906,7 +1103,15 @@ document.getElementById("btnJSON").onclick=()=>{
 };
 document.getElementById("btnJS").onclick=()=>{
   let out, fname;
-  if(kind==="modern"){
+  if(kind==="geo"){
+    commitCustom();
+    const regs=regions.map(r=>({id:r.id,n:r.name,c:r.cat,lon:r.lon,lat:r.lat,cells:r.cells,km2:r.km2}));
+    const payload={cols:COLS,rows:ROWS,lon0:LON0,lat0:LAT0,cell:CELL,bits:16,
+                   grid:encodeU16(ids),regions:regs,rivers:(window.CGeo?window.CGeo.rivers:[])};
+    out=["// 由 map-editor.html 导出：世界地貌图，可直接替换 js/geo.js（备份后再换）",
+      "window.CGeo = "+JSON.stringify(payload)+";"].join("\n");
+    fname=slot==="c"?"geo_c.edited.js":"geo.edited.js";
+  }else if(kind==="modern"){
     out=["// 由 map-editor.html 导出，替换 js/data.js 前请先备份",
       `window.CGrid = { cols: ${COLS}, rows: ${ROWS}, lon0: ${LON0}, lat0: ${LAT0}, cell: ${CELL} };`,
       `window.CData = "${encodeB64(ids)}";`,
@@ -938,16 +1143,18 @@ document.getElementById("btnJS").onclick=()=>{
   download(fname,out,"text/javascript;charset=utf-8");
 };
 document.getElementById("btnImport").onclick=()=>document.getElementById("fileImport").click();
-function currentEntry(){return {gridBase64:encodeB64(ids),regions:JSON.parse(JSON.stringify(regions))};}
+function currentEntry(){return {gridBase64:kind==="geo"?encodeU16(ids):encodeB64(ids),regions:JSON.parse(JSON.stringify(regions))};}
 function commitCustom(){
   // 把当前断面存回自定义表；新建的 C 断面、被覆盖的历史断面都记下来
   if(kind==="c"){custom.c[slot]=currentEntry();}
   else if(kind==="hist"){custom.hist[slot]=currentEntry();}
+  else if(kind==="geo"){custom.geo[slot]=currentEntry();}
   else if(kind==="modern"||kind==="real"){custom.slots[slotKey(kind,slot)]=currentEntry();}
   persistColors();
   saveCustom(); fillSlotSelect();
 }
 function previewHash(){
+  if(kind==="geo")return "#m=G&c="+slot;
   if(kind==="modern")return "#m=C&c=21";
   if(kind==="c")return "#m=C&c="+slot;
   if(kind==="real")return "#m=R&c="+slot;
@@ -955,7 +1162,7 @@ function previewHash(){
 }
 function pushPreview(){
   commitCustom();
-  const payload={kind,slot,gridBase64:encodeB64(ids),regions,colors:Object.assign({},overrides)};
+  const payload={kind,slot,gridBase64:currentEntry().gridBase64,regions,colors:Object.assign({},overrides)};
   try{localStorage.setItem("chistory.editor.override",JSON.stringify(payload));}
   catch(err){alert("写入本地存储失败："+err.message);return;}
   window.open("index.html"+previewHash(),"_blank");
@@ -965,17 +1172,18 @@ function pushPreview(){
 function pushAll(){
   commitCustom();
   const nHist=Object.keys(custom.hist).length, nC=Object.keys(custom.c).length,
-        nSlot=Object.keys(custom.slots).length, nColor=Object.keys(custom.colors).length;
+        nSlot=Object.keys(custom.slots).length, nColor=Object.keys(custom.colors).length,
+        nGeo=Object.keys(custom.geo).length;
   const payload={hist:custom.hist,c:custom.c,delHist:custom.delHist,delC:custom.delC,
-                 base:custom.base,colors:custom.colors,slots:custom.slots};
+                 base:custom.base,colors:custom.colors,slots:custom.slots,geo:custom.geo};
   try{
     localStorage.setItem("chistory.editor.custom",JSON.stringify(payload));
     localStorage.removeItem("chistory.editor.override");  // 清掉单断面快照，避免遮住整批改动
   }catch(err){alert("写入本地存储失败（可能超出容量）："+err.message);return;}
-  custom=Object.assign({hist:{},c:{},delHist:[],delC:[],base:null,colors:{},slots:{}},payload);
+  custom=Object.assign({hist:{},c:{},delHist:[],delC:[],base:null,colors:{},slots:{},geo:{}},payload);
   window.open("index.html"+previewHash(),"_blank");
   document.getElementById("foot").textContent=
-    `已推送到前端：历史断面 ${nHist} 张 · 平行时空 ${nC} 张 · 现代/政区 ${nSlot} 张 · 自定义配色 ${nColor} 组`;
+    `已推送到前端：历史断面 ${nHist} 张 · 平行时空 ${nC} 张 · 现代/政区 ${nSlot} 张 · 地理图 ${nGeo} 张 · 自定义配色 ${nColor} 组`;
 }
 document.getElementById("btnPush").onclick=pushPreview;
 document.getElementById("btnPushAll").onclick=pushAll;
@@ -999,13 +1207,17 @@ document.getElementById("fileImport").onchange=e=>{
   const fr=new FileReader();
   fr.onload=()=>{try{
     const p=JSON.parse(fr.result);
-    const bin=atob(p.gridBase64); ids=new Uint8Array(bin.length);
-    for(let i=0;i<bin.length;i++)ids[i]=bin.charCodeAt(i);
+    if(p.kind&&p.slot){kind=p.kind;slot=p.slot;}
+    if(kind==="geo"){ ids=decodeU16(p.gridBase64); }
+    else{
+      const bin=atob(p.gridBase64); ids=new Uint8Array(bin.length);
+      for(let i=0;i<bin.length;i++)ids[i]=bin.charCodeAt(i);
+    }
     regions=p.regions; overrides=p.overrides||{};
     undoStack=[]; redoStack=[];
     Object.keys(byId).forEach(k=>delete byId[k]);
     regions.forEach(r=>byId[r.id]=r);
-    if(p.kind&&p.slot){kind=p.kind;slot=p.slot;fillSlotSelect();}
+    fillSlotSelect();
     selected=0; render();renderList();renderInspector();
   }catch(err){alert("导入失败："+err.message);}};
   fr.readAsText(f);
@@ -1017,6 +1229,7 @@ document.getElementById("btnReset").onclick=()=>{
     const b=baseBytes(); if(b)globalBase=b;
   }else if(kind==="hist"){delete custom.hist[slot];}
   else if(kind==="c"){delete custom.c[slot];}
+  else if(kind==="geo"){delete custom.geo[slot];}
   else{delete custom.slots[slotKey(kind,slot)];}
   delete custom.colors[slotKey(kind,slot)];
   saveCustom();
@@ -1036,6 +1249,7 @@ document.getElementById("zoomOut").onclick=()=>{const r=canvas.getBoundingClient
 document.getElementById("zoomFit").onclick=()=>{fitView();render();};
 document.getElementById("q").oninput=renderList;
 document.getElementById("toggleLabel").onchange=render;
+document.getElementById("toggleGeo").onchange=render;
 
 loadCustom();
 fillSlotSelect();
@@ -1043,6 +1257,7 @@ buildHistLikeColors();
 let initK="modern", initV="modern";
 const hm=/^#slot=([^|]+)\|(.+)$/.exec(location.hash);
 if(hm){initK=hm[1];initV=hm[2];}
+if(initK==="geo"&&!window.CGeo){initK="modern";initV="modern";}
 if(initK==="c"&&!custom.c[initV]){initK="modern";initV="modern";}
 if(initK==="hist"&&custom.delHist.indexOf(initV)>=0&&!custom.hist[initV]){initK="modern";initV="modern";}
 loadSlot(initK,initV); fillSlotSelect();
