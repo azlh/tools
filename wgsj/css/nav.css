@@ -1,0 +1,42 @@
+/* 顶栏下拉导航 + 锚点滚动 */
+
+html{scroll-behavior:smooth}
+main .panel{scroll-margin-top:74px}
+
+.nav-drop{position:relative;display:flex}
+.nav-switch .nav-drop > a{display:flex;align-items:center;gap:5px;position:relative;z-index:2}
+.caret{
+  width:0;height:0;border-left:3.5px solid transparent;border-right:3.5px solid transparent;
+  border-top:4px solid currentColor;opacity:.8;transition:transform .18s;
+}
+.nav-switch .nav-drop.open > a,
+.nav-switch .nav-drop:hover > a{background:var(--ink);color:#fff}
+.nav-drop.open .caret,.nav-drop:hover .caret{transform:rotate(180deg)}
+
+.nav-menu{
+  position:absolute;top:calc(100% + 12px);left:-8px;min-width:248px;z-index:60;
+  background:var(--paper);border:1px solid var(--line);border-radius:12px;
+  box-shadow:0 12px 34px rgba(20,32,54,.14),0 2px 6px rgba(20,32,54,.06);
+  padding:6px;
+  opacity:0;visibility:hidden;transform:translateY(-6px);
+  transition:opacity .16s ease,transform .16s ease,visibility .16s;
+}
+/* 鼠标从按钮移到菜单中间的空隙也不会关 */
+.nav-menu::before{content:"";position:absolute;left:0;right:0;top:-12px;height:12px}
+.nav-drop:hover .nav-menu,
+.nav-drop.open .nav-menu{opacity:1;visibility:visible;transform:none}
+
+.nav-menu a{
+  display:block;padding:7px 10px;border-radius:8px;text-decoration:none;
+  transition:background .12s;
+}
+.nav-menu a b{display:block;font-size:12.8px;font-weight:800;color:var(--ink);letter-spacing:.02em}
+.nav-menu a span{display:block;font-size:10.9px;color:var(--muted);margin-top:2px;line-height:1.5}
+.nav-switch .nav-menu a:hover,
+.nav-switch .nav-menu a:hover b{background:#f2f6fc;color:var(--ink)}
+.nav-switch .nav-menu a.active{background:#eef3fb}
+.nav-menu a.active b{color:var(--accent)}
+
+@media (max-width:620px){
+  .nav-menu{left:auto;right:-8px;min-width:228px}
+}

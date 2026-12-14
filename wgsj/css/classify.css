@@ -1,0 +1,160 @@
+/* 物质分类：树 + 卡片 + 表格（密实版，每层可收放） */
+
+#classPanel{ --cl-pure:#2f6fed; --cl-org:#2f8f6a; --cl-inorg:#7d5bb8; }
+
+.cl-lead{
+  border-left:3px solid var(--accent);background:#f7faff;border-radius:0 10px 10px 0;
+  padding:9px 13px;font-size:12.8px;color:#3b4658;line-height:1.8;margin-bottom:4px;
+}
+.cl-lead b{color:var(--ink)}
+
+/* ---------- 通配小件 ---------- */
+.cl-dot{
+  display:inline-block;width:8px;height:8px;border-radius:50%;flex:none;
+  background:var(--c,#2f6fed);box-shadow:0 0 0 3px color-mix(in srgb,var(--c,#2f6fed) 14%,transparent);
+}
+.cl-ex{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+.cl-ex span{
+  font-size:10.8px;padding:2px 8px;border-radius:999px;border:1px dashed var(--line-2);
+  color:#5b6675;background:#fbfcfe;line-height:1.6;
+}
+
+/* ---------- 分水岭两卡 ---------- */
+.cl-split{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}
+@media (max-width:760px){ .cl-split{grid-template-columns:1fr} }
+.cl-card{
+  border:1px solid var(--line);border-radius:12px;background:#fff;padding:12px 14px;
+  border-top:3px solid var(--c,#2f6fed);
+}
+.cl-card header{display:flex;align-items:center;gap:8px;margin-bottom:5px}
+.cl-card h4{font-size:14px;font-weight:800;margin:0;color:var(--ink)}
+.cl-card p{font-size:12.4px;line-height:1.85;color:#3b4658;margin:0}
+.cl-card p b{color:var(--ink)}
+.cl-tag{
+  font-size:10.4px;padding:1px 7px;border-radius:999px;color:var(--c,#2f6fed);
+  background:color-mix(in srgb,var(--c,#2f6fed) 10%,#fff);border:1px solid color-mix(in srgb,var(--c,#2f6fed) 26%,#fff);
+}
+
+/* ---------- 树 ---------- */
+.cl-tools{display:flex;gap:6px;justify-content:flex-end;margin:-2px 0 3px}
+.cl-tools button{
+  font-size:10.6px;padding:2px 8px;border-radius:6px;border:1px solid var(--line-2);
+  background:#fbfcfe;color:#5b6675;cursor:pointer;line-height:1.6;
+}
+.cl-tools button:hover{border-color:var(--accent);color:var(--accent);background:#f3f7ff}
+.cl-tree{list-style:none;margin:0;padding:0}
+.cl-tree .cl-tree{
+  margin:7px 0 2px 5px;padding-left:14px;border-left:1px dashed var(--line-2);
+}
+.cl-node{position:relative}
+.cl-node + .cl-node{margin-top:2px}
+.cl-node details > summary{
+  display:flex;align-items:center;gap:7px;flex-wrap:wrap;
+  padding:5px 8px;border-radius:8px;cursor:pointer;list-style:none;font-size:12.6px;
+}
+.cl-node details > summary::-webkit-details-marker{display:none}
+.cl-node details > summary:hover{background:#f5f8fd}
+.cl-node details > summary::before{
+  content:"▸";color:#a8b2c0;font-size:10px;width:9px;flex:none;transition:transform .15s;
+}
+.cl-node details[open] > summary::before{transform:rotate(90deg);color:var(--accent)}
+.cl-node .cl-nm{font-weight:700;color:var(--ink)}
+.cl-node em{font-style:normal;font-size:10.8px;color:var(--muted)}
+.cl-node.leaf{
+  display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:5px 8px 5px 24px;font-size:12.6px;
+}
+.cl-node.leaf .cl-nm{font-weight:600}
+.cl-body{padding:1px 0 6px 16px}
+.cl-t{font-size:12.2px;line-height:1.85;color:#3b4658;margin:2px 0 0}
+.cl-t b{color:var(--ink)}
+
+/* ---------- 易混词 ---------- */
+.cl-confuse{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:10px}
+@media (max-width:900px){ .cl-confuse{grid-template-columns:1fr} }
+.cl-cf .cl-concl{font-size:12.6px;font-weight:700;color:var(--c,#2f6fed);margin:2px 0 7px}
+.cl-verdict{
+  font-size:10.4px;padding:1px 7px;border-radius:999px;margin-left:auto;
+  border:1px solid;line-height:1.6;
+}
+.cl-verdict.yes{color:#1f8a52;border-color:#bfe3cd;background:#f2fbf5}
+.cl-verdict.no{color:#a1662a;border-color:#f0dcc0;background:#fdf8f0}
+
+/* ---------- 分散系 ---------- */
+.cl-ruler{
+  display:grid;grid-template-columns:repeat(3,1fr);gap:0;margin:12px 0 10px;
+  border-radius:10px;overflow:hidden;border:1px solid var(--line);
+}
+.cl-ruler .stop{
+  padding:8px 12px 9px;background:color-mix(in srgb,var(--c) 7%,#fff);
+  border-top:3px solid var(--c);font-size:12.4px;font-weight:700;color:var(--ink);
+  display:flex;align-items:baseline;gap:7px;flex-wrap:wrap;
+}
+.cl-ruler .stop + .stop{border-left:1px solid var(--line)}
+.cl-ruler em{font-style:normal;font-size:10.8px;color:var(--muted);font-variant-numeric:tabular-nums}
+.cl-rows{display:grid;gap:8px}
+.cl-row{border:1px solid var(--line);border-left:3px solid var(--c);border-radius:0 10px 10px 0;padding:9px 13px;background:#fff}
+.cl-row-h{display:flex;align-items:baseline;gap:8px;margin-bottom:3px}
+.cl-row-h b{font-size:13px;font-weight:800;color:var(--ink)}
+.cl-size{font-size:10.6px;color:var(--muted);font-variant-numeric:tabular-nums}
+.cl-row p{font-size:12.2px;line-height:1.8;color:#3b4658;margin:0}
+
+/* ---------- 材料两栏 ---------- */
+.cl-mat{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px;align-items:start}
+@media (max-width:900px){ .cl-mat{grid-template-columns:1fr} }
+.cl-mat-col{border:1px solid var(--line);border-radius:12px;padding:11px 13px 13px;background:#fff}
+.cl-mat-col > h5{
+  font-size:12.6px;font-weight:800;display:flex;align-items:center;gap:6px;margin:0 0 3px;color:var(--ink);
+}
+.cl-mat-col > h5 em{font-style:normal;font-size:10.6px;color:var(--muted);font-weight:600}
+.cl-mat-t{font-size:11.8px;line-height:1.75;color:#5b6675;margin:0 0 4px}
+
+/* ---------- 物态 ---------- */
+.cl-states{display:grid;grid-template-columns:repeat(auto-fill,minmax(196px,1fr));gap:9px;margin-top:10px}
+.cl-state{border:1px solid var(--line);border-radius:10px;padding:9px 11px;background:#fff;border-top:2px solid var(--c)}
+.cl-state-h{display:flex;align-items:center;gap:7px;margin-bottom:2px}
+.cl-state-h b{font-size:12.6px;font-weight:800;color:var(--ink)}
+.cl-state em{font-style:normal;font-size:10.6px;color:var(--muted);display:block;margin-bottom:4px}
+.cl-state p{font-size:11.6px;line-height:1.75;color:#4a5567;margin:0}
+
+/* ---------- 十二把尺子 ---------- */
+.cl-props{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:9px;margin-top:10px}
+.cl-prop{border:1px solid var(--line);border-radius:10px;padding:9px 12px;background:#fff}
+.cl-prop-h{display:flex;align-items:baseline;gap:8px;margin-bottom:3px}
+.cl-prop-h b{font-size:12.6px;font-weight:800;color:var(--ink)}
+.cl-unit{
+  font-size:10.2px;color:#6b7a90;background:#f2f5fa;border-radius:4px;padding:1px 5px;
+  font-variant-numeric:tabular-nums;
+}
+.cl-prop p{font-size:11.7px;line-height:1.8;color:#4a5567;margin:0}
+.cl-prop p b{color:var(--ink)}
+
+/* ---------- 宝石表 ---------- */
+.cl-gem-legend{font-size:11.3px;color:var(--muted);margin:10px 0 7px;line-height:1.7}
+.cl-tbl-wrap{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
+.cl-tbl{width:100%;border-collapse:collapse;font-size:11.8px}
+.cl-tbl th{
+  text-align:left;font-weight:700;font-size:11px;letter-spacing:.04em;color:#54606f;
+  background:#f7f9fc;padding:6px 9px;border-bottom:1px solid var(--line);white-space:nowrap;
+}
+.cl-tbl td{padding:6px 9px;border-bottom:1px solid #f0f3f8;vertical-align:top;line-height:1.6}
+.cl-tbl tr:last-child td{border-bottom:none}
+.cl-tbl tbody tr:hover td{background:#fbfcfe}
+.cl-tbl td.n{font-weight:700;color:var(--ink);white-space:nowrap}
+.cl-tbl td.n small{display:block;font-weight:500;font-size:10.5px;color:var(--muted);margin-top:1px;white-space:nowrap}
+.cl-tbl td.al{color:#5b6675;font-size:11.2px}
+.cl-tbl td.f{font-size:10.8px;color:#4a5567}
+.cl-tbl td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.cl-tbl .fam td{
+  background:#f4f7fc;font-weight:800;font-size:11.6px;color:#37507a;letter-spacing:.03em;
+  padding:6px 9px;border-bottom:1px solid var(--line);
+}
+.cl-tbl .fam td span{font-weight:500;color:var(--muted);margin-left:9px;letter-spacing:0;
+  font-family:ui-monospace,Menlo,monospace;font-size:10.5px}
+.cl-tbl .fam td i{
+  display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--c);margin-right:7px;
+}
+
+@media (max-width:640px){
+  .cl-ruler{grid-template-columns:1fr}
+  .cl-ruler .stop + .stop{border-left:none;border-top:1px solid var(--line)}
+}

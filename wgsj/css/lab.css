@@ -1,0 +1,105 @@
+/* 基本粒子表右侧的装配台 */
+
+.pc-split{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;align-items:start}
+@media (min-width:1080px){
+  .pc-split{grid-template-columns:minmax(0,1fr) 400px;gap:26px}
+}
+.pc-main{min-width:0}
+
+.pc-lab{
+  border:1px solid var(--line);border-radius:14px;background:#fff;
+  padding:13px 14px 14px;box-shadow:0 8px 24px rgba(20,32,54,.06);
+}
+@media (min-width:1080px){
+  .pc-lab{position:sticky;top:74px}
+}
+.lab-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:4px}
+.lab-top h3{font-size:14px;font-weight:800;margin:0;color:var(--ink);letter-spacing:.02em}
+.btn-mini{
+  padding:3px 9px;border-radius:7px;border:1px solid var(--line-2);background:#fbfcfe;
+  font-size:11px;color:#5b6675;cursor:pointer;transition:.14s;
+}
+.btn-mini:hover{border-color:var(--accent);color:var(--accent);background:#f3f7ff}
+.lab-tip{font-size:11.4px;line-height:1.8;color:#5b6675;margin:0 0 9px}
+.lab-tip b{color:var(--ink)}
+
+.pc-lab .lab-stage{
+  position:relative;height:300px;border-radius:12px;border:2px dashed var(--line-2);
+  background:radial-gradient(circle at 50% 42%,#ffffff 0%,#f7f9fd 58%,#eef2f9 100%);
+  overflow:hidden;transition:border-color .15s,background .15s;touch-action:none;
+}
+.pc-lab .lab-stage.is-over{border-color:var(--accent);background:#eff4ff}
+.pc-lab .lab-empty{
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  color:#a7b0be;font-size:12.5px;margin:0;pointer-events:none;
+}
+
+/* 台面上的粒子 */
+.pc-lab .token{
+  position:absolute;transform:translate(-50%,-50%);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  border-radius:50%;color:#fff;cursor:grab;user-select:none;-webkit-user-select:none;
+  --c:#8b98ab;
+  background:radial-gradient(circle at 34% 28%,
+    color-mix(in srgb,var(--c) 42%,#fff) 0%,
+    var(--c) 58%,
+    color-mix(in srgb,var(--c) 74%,#000) 100%);
+  box-shadow:0 6px 14px rgba(20,32,54,.2),inset 0 -6px 14px rgba(0,0,0,.16),inset 0 3px 8px rgba(255,255,255,.2);
+  transition:left .3s cubic-bezier(.2,.9,.3,1.15),top .3s cubic-bezier(.2,.9,.3,1.15),box-shadow .15s;
+}
+.pc-lab .token.hollow{
+  background:#fff;border:2.5px dashed var(--c);color:var(--c);
+  box-shadow:0 4px 10px rgba(20,32,54,.1);
+}
+.pc-lab .token .sym{font-size:20px;font-weight:800;line-height:1.05;letter-spacing:-.02em}
+.pc-lab .token .cap{
+  position:absolute;top:calc(100% + 2px);left:50%;transform:translateX(-50%);
+  font-size:9.6px;font-weight:700;color:#5b6675;white-space:nowrap;letter-spacing:.01em;
+}
+.pc-lab .token.grabbing{cursor:grabbing;transition:none;box-shadow:0 12px 24px rgba(20,32,54,.28)}
+@keyframes tkPop{
+  0%{transform:translate(-50%,-50%) scale(.2);opacity:0}
+  62%{transform:translate(-50%,-50%) scale(1.1);opacity:1}
+  100%{transform:translate(-50%,-50%) scale(1)}
+}
+.pc-lab .token.tk-new{animation:tkPop .38s cubic-bezier(.2,.9,.3,1.2)}
+
+/* 结果面板 */
+.pc-lab .lab-result{
+  margin-top:11px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;
+  background:#fbfcfe;font-size:12px;line-height:1.8;min-height:64px;
+}
+.lr-head{
+  display:flex;align-items:baseline;justify-content:space-between;gap:8px;
+  font-size:12.4px;font-weight:800;color:var(--ink);
+}
+.lr-q{font-size:10.8px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}
+.lr-chips{display:flex;flex-wrap:wrap;gap:5px;margin:7px 0 4px}
+.lr-chip{
+  display:inline-flex;align-items:center;gap:5px;font-size:10.6px;padding:2px 7px 2px 3px;
+  border-radius:999px;border:1px solid var(--line-2);background:#fff;color:#3b4658;
+}
+.lr-chip::before{
+  content:"";width:12px;height:12px;border-radius:50%;flex:none;background:var(--c,#8b98ab);
+}
+.lr-chip em{font-style:normal;color:var(--muted);font-size:9.8px}
+.lr-p{font-size:12px;line-height:1.8;color:#3b4658;margin:5px 0 0}
+.lr-p b{color:var(--ink)}
+.lr-log{margin-top:8px;border-top:1px dashed var(--line-2);padding-top:7px}
+.lr-log p{
+  font-size:11.4px;line-height:1.8;color:#4a5567;margin:0 0 6px;
+  padding-left:9px;border-left:2px solid #e3e9f2;
+}
+.lr-log p:first-child{border-left-color:var(--accent);color:#2c3648}
+.lr-log p b{color:var(--ink)}
+.lr-hint{
+  margin:6px 0 0;font-size:11.4px;line-height:1.8;color:#5b6675;
+  background:#f4f7fc;border-radius:7px;padding:6px 9px;
+}
+.lr-hint b{color:var(--ink)}
+
+/* 浮窗里的「放到装配台」按钮 */
+.pop .kid.go{
+  background:#eef4ff;border-color:var(--accent);color:#1e4fb8;font-weight:700;
+}
+.pop .kid.go:hover{background:#e2ecff}

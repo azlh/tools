@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>微观世界 · 生物版｜从细胞到碱基</title>
+<meta name="description" content="有机物分类图谱，从 DNA 到蛋白质的中心法则路线图，还有一个能把细胞一路拆到碱基与化学式的展示框。" />
+<meta name="theme-color" content="#f4f6f9" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23eef7f3'/%3E%3Cpath d='M11 5c0 8 10 8 10 16M21 5c0 8-10 8-10 16' fill='none' stroke='%232f8f6a' stroke-width='1.8'/%3E%3Cpath d='M12.6 9h6.8M12.2 13h7.6M12.6 23h6.8M12.2 19h7.6' stroke='%232f8f6a' stroke-width='1.4'/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="css/style.css?v=5" />
+<link rel="stylesheet" href="css/bio.css?v=2" />
+</head>
+<body class="bio">
+
+<header class="top">
+  <div class="brand">
+    <span class="brand-orb bio-orb" aria-hidden="true"><i></i></span>
+    <span class="brand-text">
+      <h1>微观世界</h1>
+      <p>MICROCOSM · 从细胞到碱基</p>
+    </span>
+  </div>
+  <div class="top-tools">
+    <label class="search">
+      <input id="q" type="search" placeholder="搜索：糖类 / 蛋白质 / 密码子" autocomplete="off" spellcheck="false" />
+      <span id="qCount" class="qcount" aria-live="polite"></span>
+    </label>
+    <nav class="nav-switch" aria-label="切换学科">
+      <a href="index.html">化学微观</a>
+      <a class="on" href="bio.html" aria-current="page">生物微观</a>
+      <a href="taxa.html">生物分类</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+
+  <!-- 1. 有机物分类 -->
+  <section class="panel" id="orgPanel">
+    <div class="panel-head">
+      <h2>有机物分类</h2>
+      <p class="hint">先点开一个大类，再点里面的成员。分组收起时只看得到类别，不会一屏字。</p>
+    </div>
+    <div class="tree" id="orgTree"></div>
+  </section>
+
+  <!-- 2. 有机物介绍 -->
+  <section class="panel" id="orgInfoPanel">
+    <div class="panel-head">
+      <h2>有机物介绍</h2>
+      <p class="hint" id="orgHint">还没有选——从上面点一个试试。</p>
+    </div>
+    <div class="info-body" id="orgInfo"></div>
+  </section>
+
+  <!-- 3. 分子展示框 -->
+  <section class="panel" id="orgScenePanel">
+    <div class="panel-head">
+      <h2>分子展示框</h2>
+      <nav class="crumbs" id="ocrumbs" aria-label="分子层级导航"></nav>
+    </div>
+    <div class="stage-body">
+      <div class="scene-wrap" id="oWrap">
+        <canvas id="oscene" aria-label="有机分子结构展示"></canvas>
+        <div class="tip-bubble" id="otip" hidden></div>
+      </div>
+      <aside class="stage-info" id="oinfo"></aside>
+    </div>
+    <p class="stage-tip" id="otip2">悬停有提示：点官能团进一层，点原子再进一层。</p>
+  </section>
+
+  <!-- 4. 从 DNA 到蛋白质 -->
+  <section class="panel" id="flowPanel">
+    <div class="panel-head">
+      <h2>从基因到蛋白质</h2>
+      <p class="hint">顺着箭头读下来，每个名词都能点开，点开的资料会出现在最后一行卡片里。</p>
+    </div>
+    <div class="flow" id="flow"></div>
+    <div class="node-card" id="nodeCard" hidden></div>
+    <p class="stage-tip">一句话记住：DNA 存底稿 → RNA 抄副本 → 核糖体按密码子装氨基酸 → 折叠成能干活的蛋白质。</p>
+  </section>
+
+  <!-- 5. 碱基与核酸的零件 -->
+  <section class="panel" id="basePanel">
+    <div class="panel-head">
+      <h2>碱基与核酸的零件</h2>
+      <p class="hint">五个字母，两种形状，三条配对规则。</p>
+    </div>
+    <div class="part-row" id="partRow"></div>
+    <div class="table-wrap">
+      <table class="base-table" id="baseTable"></table>
+    </div>
+    <details class="codon-box">
+      <summary>展开遗传密码表（64 个密码子）</summary>
+      <div id="codonGrid" class="codon-grid"></div>
+    </details>
+  </section>
+
+  <!-- 6. 细胞逐层拆解 -->
+  <section class="panel" id="bioScenePanel">
+    <div class="panel-head">
+      <h2>细胞逐层拆解</h2>
+      <nav class="crumbs" id="bcrumbs" aria-label="细胞层级导航"></nav>
+    </div>
+    <div class="stage-body">
+      <div class="scene-wrap" id="bWrap">
+        <canvas id="bscene" aria-label="细胞的逐层结构"></canvas>
+        <div class="tip-bubble" id="btip" hidden></div>
+      </div>
+      <aside class="stage-info" id="binfo"></aside>
+    </div>
+    <p class="stage-tip" id="btip2">从细胞一路点进去：细胞 → 细胞核 → 染色体 → DNA → 基因 → 碱基 → 原子。</p>
+  </section>
+
+</main>
+
+<footer class="foot">
+  <p>微观世界 · 生物版</p>
+  <p class="dim">结构与名词以中学生物、化学教材的口径为准；密码子表为通用遗传密码，线粒体等少数系统略有差异。</p>
+</footer>
+
+<script src="js/data-elements.js"></script>
+<script src="js/bio-data.js"></script>
+<script src="js/bio-app.js"></script>
+</body>
+</html>

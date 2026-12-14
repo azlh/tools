@@ -1,0 +1,159 @@
+/* 微观世界 · 生物版补充样式（复用 style.css 的变量与基础组件） */
+
+:root{
+  --bio:#2f8f6a;
+  --bio-2:#e8f5ef;
+  --purine:#7d5bb8;
+  --pyrimidine:#2f8f6a;
+}
+
+body.bio{background:#f4f7f6}
+.bio-orb{
+  background:radial-gradient(circle at 35% 30%,#fff,#eaf6f1 60%,#d6ece3);
+}
+.bio-orb::before,.bio-orb::after{border-color:var(--bio)}
+.bio-orb i{background:#3ba57a}
+.bio .panel-head h2::before{background:var(--bio)}
+.bio .stage-tip b{color:var(--bio)}
+
+/* 学科切换的样式在 style.css 里（两个页面共用） */
+
+/* ---------- 分类树 ---------- */
+.tree{display:grid;gap:8px}
+.tgroup{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
+.thead{
+  width:100%;display:flex;align-items:center;gap:10px;padding:10px 12px;
+  background:#fff;border:0;cursor:pointer;text-align:left;font:inherit;
+  transition:background .15s;
+}
+.thead:hover{background:#f7faf9}
+.tgroup[data-open="1"] .thead{background:#f6faf8;border-bottom:1px solid var(--line)}
+.thead .dot{width:9px;height:9px;border-radius:3px;flex:none}
+.thead b{font-size:14px;font-weight:800;letter-spacing:.02em}
+.thead i{
+  font-style:normal;font-size:11px;color:var(--muted);border:1px solid var(--line);
+  border-radius:999px;padding:0 7px;line-height:17px;flex:none;
+}
+.thead em{font-style:normal;font-size:12px;color:var(--muted);flex:1;min-width:0;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.thead .caret{font-size:11px;color:var(--muted);transition:transform .18s;flex:none}
+.tgroup[data-open="1"] .caret{transform:rotate(180deg)}
+.titems{display:none;flex-wrap:wrap;gap:7px;padding:12px}
+.tgroup[data-open="1"] .titems{display:flex}
+
+.chip{
+  border:1px solid var(--line-2);background:#fff;border-radius:999px;
+  padding:5px 12px;font-size:12.5px;cursor:pointer;transition:.15s;
+  font-family:inherit;color:var(--ink);flex:0 0 auto;
+}
+.chip:hover{border-color:var(--bio);box-shadow:0 0 0 3px rgba(47,143,106,.1)}
+.chip.on{background:var(--ink);border-color:var(--ink);color:#fff;font-weight:700}
+.chip.hide{display:none}
+
+/* ---------- 有机物介绍 ---------- */
+.info-body .fi dd{font-weight:600}
+.org-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+.org-badge{
+  padding:8px 16px;border-radius:12px;font-size:16px;font-weight:800;letter-spacing:.02em;
+}
+.org-sub{font-size:12.5px;color:var(--muted)}
+.org-sub b{color:var(--ink)}
+.org-formula{
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:15px;font-weight:700;
+  background:#f8fafc;border:1px dashed var(--line-2);border-radius:8px;padding:6px 12px;
+  letter-spacing:.02em;
+}
+.info-grid-bio{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+
+/* ---------- 展示框（生物） ---------- */
+.bio .scene-wrap{height:460px}
+#oWrap{height:400px}
+#oscene,#bscene{width:100%;height:100%;position:relative;z-index:1;cursor:default}
+.bio .stage-info{max-height:460px}
+#oinfo{max-height:400px}
+
+/* ---------- 信息流路线图 ---------- */
+.flow{display:grid;gap:6px}
+.lane{
+  border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff;
+}
+.lane-head{display:flex;align-items:baseline;gap:10px;margin-bottom:8px;flex-wrap:wrap}
+.lane-head b{font-size:13px;font-weight:800;letter-spacing:.03em}
+.lane-head i{font-style:normal;font-size:11.5px;color:var(--muted)}
+.lane-body{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.fchip{
+  border:1px solid var(--line-2);background:#fbfcfd;border-radius:8px;
+  padding:5px 10px;font-size:12.5px;cursor:pointer;font-family:inherit;color:var(--ink);
+  transition:.15s;white-space:nowrap;
+}
+.fchip:hover{border-color:var(--bio);background:var(--bio-2);transform:translateY(-1px)}
+.fchip.on{background:var(--ink);border-color:var(--ink);color:#fff;font-weight:700}
+.fchip small{color:var(--muted);margin-left:5px;font-size:10.5px}
+.fchip.on small{color:#c9d4e2}
+.arrow{color:var(--line-2);font-size:12px;user-select:none}
+.arrow.strong{color:var(--bio);font-weight:700}
+
+/* 术语卡 */
+.node-card{
+  margin-top:12px;border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:#fbfdfc;
+}
+.node-card .nc-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.node-card .nc-head b{font-size:16px;font-weight:800}
+.node-card .nc-head em{font-style:normal;font-size:11.5px;color:var(--muted);letter-spacing:.04em}
+.node-card .nc-head .btn{margin:0 0 0 auto;padding:3px 10px;font-size:11.5px}
+.node-card .lead{font-size:13.5px;color:#33404f;margin-bottom:10px}
+.nc-facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:7px;margin-bottom:10px}
+.nc-facts dl{background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+.nc-facts dt{font-size:10.5px;color:var(--muted)}
+.nc-facts dd{font-size:13px;font-weight:700;margin-top:1px}
+.node-card .note{font-size:12.5px;line-height:1.8;color:#3b4757;border-top:1px dashed var(--line);padding-top:9px}
+
+/* ---------- 零件与碱基表 ---------- */
+.part-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:14px}
+.part{
+  border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fbfdfc;
+}
+.part b{display:block;font-size:13px;font-weight:800;margin-bottom:3px}
+.part span{display:block;font-size:11.5px;color:var(--muted);line-height:1.55}
+.part .eq{font-family:ui-monospace,Menlo,monospace;font-size:12px;color:var(--bio);font-weight:700;margin-bottom:2px}
+.arrow.soft{color:#c3ccd8}
+
+.table-wrap{overflow-x:auto}
+.base-table{width:100%;border-collapse:collapse;font-size:12.5px;min-width:640px}
+.base-table th,.base-table td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left}
+.base-table th{font-size:11px;color:var(--muted);font-weight:600;letter-spacing:.05em;background:#f8fafb}
+.base-table td.sym{font-weight:800;font-size:14px}
+.base-table .tag{
+  display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700;
+}
+.tag.purine{background:#efe9fb;color:#5b3f96}
+.tag.pyrimidine{background:var(--bio-2);color:#1d6b4e}
+.base-table tr:hover td{background:#f7faf9}
+
+.codon-box{margin-top:12px;border:1px solid var(--line);border-radius:10px;padding:10px 14px;background:#fbfcfd}
+.codon-box summary{font-size:12.5px;cursor:pointer;color:var(--muted)}
+.codon-box summary:hover{color:var(--ink)}
+.codon-grid{
+  margin-top:10px;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;
+  font-size:10.5px;
+}
+.codon-grid i{
+  font-style:normal;display:block;background:#fff;border:1px solid var(--line);
+  border-radius:5px;padding:3px 4px;text-align:center;letter-spacing:.02em;
+}
+.codon-grid i b{display:block;font-size:11px;color:var(--bio)}
+.codon-grid i.stop b{color:#c2410c}
+
+/* ---------- 窄屏 ---------- */
+@media (max-width:900px){
+  .bio .stage-body{grid-template-columns:minmax(0,1fr)}
+  .bio .stage-info{max-height:none}
+  .bio .scene-wrap{height:360px}
+  .nav-switch a{padding:4px 9px;font-size:11.5px}
+}
+@media (max-width:640px){
+  .thead em{display:none}
+  .codon-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .top-tools{gap:6px}
+  .search input{width:120px}
+}

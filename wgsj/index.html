@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>微观世界 · 从元素周期表到夸克</title>
+<meta name="description" content="一张可点击的 118 元素周期表：查元素资料，看原子轨道模型，点进原子核，再拆到质子、中子与夸克，最后在强子装配台上自己拼一个质子。" />
+<meta name="theme-color" content="#f4f6f9" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23eef3fb'/%3E%3Cellipse cx='16' cy='16' rx='12' ry='5' fill='none' stroke='%232f6fed' stroke-width='1.4'/%3E%3Cellipse cx='16' cy='16' rx='12' ry='5' fill='none' stroke='%232f6fed' stroke-width='1.4' transform='rotate(60 16 16)'/%3E%3Cellipse cx='16' cy='16' rx='12' ry='5' fill='none' stroke='%232f6fed' stroke-width='1.4' transform='rotate(-60 16 16)'/%3E%3Ccircle cx='16' cy='16' r='3.4' fill='%23e0533f'/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="css/style.css?v=5" />
+<link rel="stylesheet" href="css/energy.css?v=1" />
+<link rel="stylesheet" href="css/classify.css?v=2" />
+<link rel="stylesheet" href="css/circles.css?v=1" />
+<link rel="stylesheet" href="css/lab.css?v=1" />
+<link rel="stylesheet" href="css/nav.css?v=1" />
+</head>
+<body>
+
+<header class="top">
+  <div class="brand">
+    <span class="brand-orb" aria-hidden="true"><i></i></span>
+    <span class="brand-text">
+      <h1>微观世界</h1>
+      <p>MICROCOSM · 从元素到夸克</p>
+    </span>
+  </div>
+  <div class="top-tools">
+    <label class="search">
+      <input id="q" type="search" placeholder="搜索：氢 / H / Hydrogen / 26" autocomplete="off" spellcheck="false" />
+      <span id="qCount" class="qcount" aria-live="polite"></span>
+    </label>
+    <nav class="nav-switch" aria-label="切换学科">
+      <div class="nav-drop" id="navDrop">
+        <a class="on" href="index.html" aria-current="page" aria-haspopup="true" aria-expanded="false">化学微观<i class="caret" aria-hidden="true"></i></a>
+        <div class="nav-menu" id="navMenu" role="menu">
+          <a role="menuitem" href="#ptable"><b>元素周期表</b><span>118 种元素，点格子看资料</span></a>
+          <a role="menuitem" href="#particlesPanel"><b>基本粒子表</b><span>夸克、轻子、玻色子、复合粒子</span></a>
+          <a role="menuitem" href="#forceEnergyPanel"><b>力与能量表</b><span>四种基本相互作用 + 能量怎么换</span></a>
+          <a role="menuitem" href="#classPanel"><b>物质分类表</b><span>纯净物、混合物、材料、宝石</span></a>
+        </div>
+      </div>
+      <a href="bio.html">生物微观</a>
+      <a href="taxa.html">生物分类</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+
+  <!-- 1. 元素周期表 -->
+  <section class="panel" id="ptable">
+    <div class="panel-head">
+      <h2>元素周期表</h2>
+      <p class="hint">118 种元素，从氢到鿫。点击任意一格，下方会出现它的资料与原子模型。</p>
+    </div>
+    <div class="scroller">
+      <div class="grid" id="grid" role="grid" aria-label="元素周期表"></div>
+    </div>
+    <div class="legend" id="legend" role="group" aria-label="按类别筛选"></div>
+  </section>
+
+  <!-- 2. 元素介绍栏 -->
+  <section class="panel" id="info">
+    <div class="panel-head">
+      <h2>元素介绍</h2>
+      <p class="hint" id="infoHint">还没有选元素——点上面任何一个格子试试。</p>
+    </div>
+    <div class="info-body" id="infoBody"></div>
+  </section>
+
+  <!-- 3. 原子模型展示框 -->
+  <section class="panel" id="stagePanel">
+    <div class="panel-head">
+      <h2>原子模型展示框</h2>
+      <nav class="crumbs" id="crumbs" aria-label="层级导航"></nav>
+    </div>
+    <div class="stage-body">
+      <div class="scene-wrap" id="sceneWrap">
+        <canvas id="scene" aria-label="原子的电子轨道模型"></canvas>
+        <div class="tip-bubble" id="tipBubble" hidden></div>
+      </div>
+      <aside class="stage-info" id="stageInfo"></aside>
+    </div>
+    <p class="stage-tip" id="stageTip">把鼠标停在原子核或电子上，会告诉你是谁；点一下就能进去。</p>
+  </section>
+
+  <!-- 4. 基本粒子表 + 自由装配台 -->
+  <section class="panel" id="particlesPanel">
+    <div class="panel-head">
+      <h2>基本粒子表</h2>
+      <p class="hint">点任意一个圆圈，浮窗里是它的电荷、质量、自旋和一句话说明。颜色代表家族：<b>上类夸克红、下类夸克蓝、轻子绿、玻色子黄、复合粒子灰</b>。任何一个都能拖进右边的装配台。</p>
+    </div>
+
+    <div class="pc-split">
+      <div class="pc-main">
+        <h3 class="sub">费米子 · 物质的砖块<span>自旋 1/2，遵守泡利不相容原理，所以电子会一层一层排开</span></h3>
+        <p class="sub-title">夸克 · 6 种“味”，无法单独存在（上下粲奇顶底）</p>
+        <div class="circles" id="quarkGrid"></div>
+        <p class="sub-title">轻子 · 6 种，不参与强相互作用</p>
+        <div class="circles" id="leptonGrid"></div>
+
+        <h3 class="sub">玻色子 · 相互作用的信使<span>自旋为整数，可以无限多个挤在同一状态里</span></h3>
+        <div class="circles" id="bosonGrid"></div>
+
+        <h3 class="sub">复合粒子 · 由夸克粘成<span>它们不是基本粒子，但构成了你身边的一切</span></h3>
+        <div class="circles" id="compositeGrid"></div>
+      </div>
+
+      <aside class="pc-lab" id="labPanel">
+        <div class="lab-top">
+          <h3>自由装配台</h3>
+          <button class="btn-mini" id="labClear" type="button">清空</button>
+        </div>
+        <p class="lab-tip" id="labTip">把左边任意一个圆圈拖进来。三个夸克要有<b>胶子</b>才绑得住；拖进 <b>W / Z</b> 会触发衰变；只拖胶子能拼<b>胶球</b>。</p>
+        <div class="lab-stage" id="labStage">
+          <p class="lab-empty" id="labEmpty">拖到这里</p>
+        </div>
+        <div class="lab-result" id="labResult"></div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- 6. 力与能量 -->
+  <section class="panel" id="forceEnergyPanel">
+    <div class="panel-head">
+      <h2>力与能量</h2>
+      <p class="hint">上半段讲“谁在推”——四种基本相互作用；下半段讲“能推多远”——能量是什么、从哪来、怎么换。</p>
+    </div>
+
+    <h3 class="sub">四种基本相互作用<span>宇宙里所有的推动，都归这四种</span></h3>
+    <div class="table-wrap">
+      <table class="force" id="forceTable"></table>
+    </div>
+    <p class="foot-note">相对强度以强相互作用为 1 做量级比较；引力的“弱”只是单个粒子之间的弱，聚集成星球后才主宰世界。</p>
+
+    <h3 class="sub">能量 · 这本账记的是什么<span>它是什么、从哪来、怎么换</span></h3>
+    <p class="en-lead">能量不是一种“东西”，而是一本账：<b>记着这个系统还能改变多少事</b>。总量永远不变，形式随便换，但每换一次，能用的那一部分就少一点。</p>
+
+    <div class="en-two">
+      <div class="en-card">
+        <h4>能量究竟是什么</h4>
+        <ol class="en-steps">
+          <li><b>宏观上</b>：做功的本领。能推动、能加热、能点亮，就算有能量。</li>
+          <li><b>微观上</b>：只有两种——粒子在<b>动</b>（动能），和粒子之间<b>被拽着</b>（相互作用势能）。所有能量形式都是这两样的组合。</li>
+          <li><b>最深一层</b>：质量本身就是能量。<code>E = mc²</code>，1 克物质全换成能量是 9×10¹⁰ 焦耳，够八户人家用一年电；1 千克全换掉，抵 2.1 万吨 TNT。</li>
+        </ol>
+        <p class="en-note">为什么它一定守恒？因为物理规律不随“今天”还是“明天”改变。诺特定理说：每一条这样的对称性，都对应一个守恒量——时间平移对应的那个量，就叫能量。</p>
+      </div>
+
+      <div class="en-card">
+        <h4>能量从哪来</h4>
+        <ol class="en-steps">
+          <li><b>宇宙的起点</b>：大爆炸把能量铺开，之后只是不断换形式。</li>
+          <li><b>恒星</b>：氢核聚变成氦，一点点质量亏损变成光。太阳每秒烧掉约 6 亿吨氢。</li>
+          <li><b>地球收到的</b>：光 → 晒热大地（风、水循环）→ 光合作用（食物、木材、煤和石油都是“存了几亿年的阳光”）。</li>
+          <li><b>不来自太阳的三样</b>：核裂变（铀）、地热（地球余热 + 放射性衰变）、潮汐（月球和太阳的引力）。</li>
+        </ol>
+        <p class="en-chain">太阳核聚变 <i>→</i> 光 <i>→</i> 风 / 水 / 光合 <i>→</i> 化学能 <i>→</i> 热与电 <i>→</i> 散成低温热</p>
+      </div>
+    </div>
+
+    <h3 class="sub">质量 ↔ 能量<span>拖动看看：质量换成能量到底有多大</span></h3>
+    <div class="en-calc">
+      <div class="en-calc-left">
+        <label for="massSlider">质量 <b id="massLabel">1 克</b></label>
+        <input id="massSlider" type="range" min="0" max="6" step="1" value="3" />
+        <p class="en-calc-hint">0.001 克 → 1 千克，按 <code>E = mc²</code> 换算（c² = 8.99×10¹³ J/kg）；每户每年用电按 3000 度估算。</p>
+      </div>
+      <div class="en-calc-right" id="massOut"></div>
+    </div>
+
+    <h3 class="sub">六种能量形式<span>微观本质 + 一个能记住的例子</span></h3>
+    <div class="en-forms" id="enForms"></div>
+
+    <h3 class="sub">能量怎么换<span>点上面任一种形式，看它牵出哪些转换</span></h3>
+    <div class="en-chips" id="enChips"></div>
+    <div class="en-flows" id="enFlows"></div>
+
+    <p class="foot-note">守恒的是<b>总量</b>，损失的是<b>品质</b>：每次转换都有一部分变成低温热散进环境，再也收不回来。所以“省电”省的不是能量，是还很好用的那部分能量。</p>
+  </section>
+
+  <!-- 7. 物质分类 -->
+  <section class="panel" id="classPanel">
+    <div class="panel-head">
+      <h2>物质分类</h2>
+      <p class="hint">世界上所有东西先分两类：只含一种物质的「纯净物」，和几种物质混在一起的「混合物」。树和卡片都能点开，细节都在里面。</p>
+    </div>
+
+    <p class="cl-lead">判断口诀：<b>能写出一个化学式，而且只有这一种，就是纯净物</b>；写不出来、或者要写好几个，就是混合物。冰水混合物是纯净物（同一种物质的两种状态），盐水不是。</p>
+
+    <div class="cl-split" id="clSplit"></div>
+
+    <h3 class="sub">纯净物往下：单质还是化合物<span>看是不是同一种元素</span></h3>
+    <div id="clPure"></div>
+
+    <h3 class="sub">三个最容易搞混的词<span>只有同位素不算新物质</span></h3>
+    <div class="cl-confuse" id="clConfuse"></div>
+
+    <h3 class="sub">混合物往下：按颗粒大小分三种<span>溶液 / 胶体 / 悬浊液</span></h3>
+    <div class="cl-disp" id="clDisp"></div>
+
+    <h3 class="sub">材料从哪来：天然与人造<span>点箭头展开，一棵树看完全部</span></h3>
+    <div class="cl-mat">
+      <div class="cl-mat-col">
+        <h5>🌿 天然材料<em>直接取自自然</em></h5>
+        <div id="clMatNat"></div>
+      </div>
+      <div class="cl-mat-col">
+        <h5>🏭 人造材料<em>人加工出来的</em></h5>
+        <div id="clMatArt"></div>
+      </div>
+    </div>
+
+    <h3 class="sub">同一种东西，不同的状态<span>温度决定原子排得多整齐</span></h3>
+    <div class="cl-states" id="clStates"></div>
+
+    <h3 class="sub">看物质的十二把尺子<span>只留孩子用得上的，每条给个“冠军”</span></h3>
+    <div class="cl-props" id="clProps"></div>
+
+    <h3 class="sub">宝石、玉石、岩石与矿石<span>硬度 · 折射率 · 晶系 · 谁给它上色</span></h3>
+    <div class="cl-gems" id="clGems"></div>
+
+    <p class="foot-note">分类不是背名词：<b>先问“几种物质”，再问“几种元素”，最后问“原子怎么搭的”</b>——三个问题问完，绝大多数东西都能自己归位。</p>
+  </section>
+
+</main>
+
+<footer class="foot">
+  <p>微观世界 · 一个给孩子的化学与粒子物理小站</p>
+  <p class="dim">元素数据取常用值；超重元素（104 号以后）多数性质为理论预测，标注“未知”的表示尚未测定。</p>
+</footer>
+
+<script src="js/data-elements.js"></script>
+<script src="js/data-particles.js"></script>
+<script src="js/circ.js"></script>
+<script src="js/app.js"></script>
+<script src="js/lab.js"></script>
+<script src="js/energy.js"></script>
+<script src="js/classify.js"></script>
+<script src="js/nav.js"></script>
+</body>
+</html>

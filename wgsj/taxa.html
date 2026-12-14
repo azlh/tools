@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>生物分类 · 微观世界</title>
+<link rel="stylesheet" href="css/style.css?v=5" />
+<link rel="stylesheet" href="css/taxa.css?v=1" />
+</head>
+<body class="taxa">
+
+<header class="top">
+  <div class="brand">
+    <span class="brand-orb taxa-orb" aria-hidden="true"><i></i></span>
+    <span class="brand-text">
+      <h1>微观世界</h1>
+      <p>MICROCOSM · 生物分类树</p>
+    </span>
+  </div>
+  <div class="top-tools">
+    <label class="search">
+      <input id="q" type="search" placeholder="搜索：蘑菇 / 柑橘 / 蝙蝠 / 鲸" autocomplete="off" spellcheck="false" />
+      <span id="qCount" class="qcount" aria-live="polite"></span>
+    </label>
+    <nav class="nav-switch" aria-label="切换学科">
+      <a href="index.html">化学微观</a>
+      <a href="bio.html">生物微观</a>
+      <a class="on" href="taxa.html" aria-current="page">生物分类</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="panel tree-panel">
+    <div class="panel-head">
+      <h2><i></i>生物分类树</h2>
+      <div class="tree-tools">
+        <button id="btnRand" class="btn ghost" title="随便挑一个看看">🎲 随机</button>
+        <button id="btnAll" class="btn ghost">全部展开</button>
+        <button id="btnNone" class="btn ghost">全部收起</button>
+      </div>
+    </div>
+    <p class="hint-line">从「界」往下，一路点到「种」。点一行 = 展开 / 收起，并在右边看介绍。</p>
+    <div class="stats" id="stats"></div>
+    <div class="tree" id="tree"></div>
+    <p class="legend" id="legend"></p>
+  </section>
+
+  <aside class="panel detail-panel">
+    <div class="detail" id="detail"></div>
+  </aside>
+
+</main>
+
+<footer class="foot">微观世界 · 生物分类 <span>按用户整理表重建；分类体系以中学生物教材口径为准，个别类群按分子系统学做了调整。</span></footer>
+
+<script src="js/taxa-micro.js"></script>
+<script src="js/taxa-plants.js"></script>
+<script src="js/taxa-animals.js"></script>
+<script src="js/taxa-app.js"></script>
+</body>
+</html>
