@@ -91,7 +91,7 @@ body::before{
 .canvas-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:2px 4px 10px;flex-wrap:wrap}
 .canvas-head h2{margin:0;font-size:20px;letter-spacing:1px;display:flex;align-items:baseline;gap:10px}
 .canvas-head h2 small{font-family:var(--ui);font-size:12px;font-weight:400;color:#a08f80;letter-spacing:0}
-.canvas-tools{display:flex;align-items:center;gap:6px}
+.canvas-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .canvas-tools button{
   font-family:var(--fun);font-size:14px;color:var(--ink);cursor:pointer;
   min-width:34px;height:32px;padding:0 10px;border:2.5px solid var(--ink);border-radius:12px;background:#fff;
@@ -113,6 +113,38 @@ body::before{
 .world{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
 .links{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
 .nodes{position:absolute;left:0;top:0}
+
+/* ===================== 家族分区 ===================== */
+.zones{position:absolute;left:0;top:0;pointer-events:none}
+.zone{
+  position:absolute;border:2.5px dashed #dcc6a6;border-radius:32px;
+  background:rgba(255,249,235,.72);pointer-events:none;
+}
+.zone:nth-child(even){background:rgba(234,248,255,.72);border-color:#bcdcee}
+.zone:nth-child(3n){background:rgba(255,238,246,.68);border-color:#f0c6d8}
+.zone-tab{
+  position:absolute;left:16px;top:-15px;pointer-events:auto;cursor:pointer;
+  display:flex;align-items:center;gap:6px;
+  font-family:var(--fun);font-size:12.5px;color:#7a6350;
+  background:#fffdf6;border:2.5px solid #dcc6a6;border-radius:999px;padding:1px 10px;
+  box-shadow:0 2px 0 #dcc6a6;transition:transform .1s,box-shadow .1s;
+}
+.zone-tab b{font-family:var(--num);font-size:10px;color:#a08f80}
+.zone-tab:hover{transform:translateY(-1px);box-shadow:0 3px 0 #dcc6a6}
+.zone-tab:active{transform:translateY(1px);box-shadow:0 0 0 #dcc6a6}
+
+/* 收起/展开小纽 */
+.fold-badge{
+  position:absolute;transform:translate(-50%,0);z-index:5;
+  display:flex;align-items:center;gap:3px;
+  font-family:var(--ui);font-size:10px;line-height:1;color:#6b5445;cursor:pointer;
+  background:#fff;border:2px solid var(--ink);border-radius:999px;padding:2px 6px;
+  box-shadow:0 2px 0 var(--ink);
+}
+.fold-badge b{font-size:9px;color:#8a7462}
+.fold-badge i{font-style:normal;font-size:10px;font-weight:700}
+.fold-badge.folded{background:#ffe9a8}
+.fold-badge:hover{box-shadow:0 3px 0 var(--ink);transform:translate(-50%,-1px)}
 
 /* 空树时的示例按钮 */
 .canvas-tools .demo-btn{
@@ -179,6 +211,13 @@ body::before{
   display:grid;place-items:center;
 }
 .p-cmp:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+.p-mate{
+  position:absolute;top:-11px;right:19px;width:26px;height:26px;
+  font-family:var(--num);font-size:12px;line-height:1;color:#d2537c;cursor:pointer;
+  background:#ffe9f0;border:2.5px solid var(--ink);border-radius:50%;box-shadow:0 3px 0 var(--ink);
+  display:grid;place-items:center;
+}
+.p-mate:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
 .p-star{
   position:absolute;top:-13px;left:-11px;font-size:18px;line-height:1;
   filter:drop-shadow(0 2px 0 rgba(75,58,47,.25));
@@ -266,8 +305,9 @@ body.dragging,body.dragging *{cursor:grabbing !important}
   width:min(420px,100%);max-height:92vh;overflow:auto;
   background:#fff;border:3px solid var(--ink);border-radius:26px;
   box-shadow:0 8px 0 var(--ink),0 22px 40px rgba(75,58,47,.28);
-  padding:16px 16px 14px;animation:pop .26s cubic-bezier(.34,1.56,.64,1);
+  padding:16px 16px 14px;animation:sheetIn .24s cubic-bezier(.34,1.56,.64,1);
 }
+@keyframes sheetIn{0%{transform:translateY(12px) scale(.97)}100%{transform:none}}
 .sheet-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
 .sheet-head h3{margin:0;font-size:20px;letter-spacing:1px}
 .sheet-head .x{
@@ -281,6 +321,18 @@ body.dragging,body.dragging *{cursor:grabbing !important}
   padding:9px 11px;border:2.5px solid var(--ink);border-radius:13px;background:#fffdf7;outline:none;
 }
 .field input:focus{background:#fff;box-shadow:0 0 0 3px rgba(255,209,102,.6)}
+.pickers{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pickers select{
+  width:100%;font-family:var(--ui);font-size:12.5px;color:var(--ink);
+  padding:8px 6px;border:2.5px solid var(--ink);border-radius:13px;background:#fffdf7;outline:none;
+  appearance:none;-webkit-appearance:none;
+  background-image:linear-gradient(45deg,transparent 50%,#b0a090 50%),linear-gradient(135deg,#b0a090 50%,transparent 50%);
+  background-position:calc(100% - 15px) 15px,calc(100% - 10px) 15px;
+  background-size:5px 5px,5px 5px;background-repeat:no-repeat;
+}
+.pickers select:focus{background-color:#fff;box-shadow:0 0 0 3px rgba(255,209,102,.6)}
+.sheet.ask{max-width:400px}
+.ask-text{font-family:var(--ui);font-size:13px;line-height:1.7;color:#7a6350;margin:0 0 12px}
 .seg{display:flex;gap:8px}
 .seg button{
   flex:1;font-family:var(--fun);font-size:14px;color:var(--ink);cursor:pointer;
@@ -373,11 +425,14 @@ body.dragging,body.dragging *{cursor:grabbing !important}
         <span id="zoomVal">100%</span>
         <button id="zoomIn" title="放大">＋</button>
         <button id="btnFit" title="回到正中">居中</button>
+        <button id="btnRelayout" title="把手动挪过的方块收回自动排布">重排</button>
+        <button id="btnExpand" title="展开所有收起的家族">全展开</button>
         <button class="demo-btn" id="demoBtn" title="载入一份示例家族，看看效果">🌱 示例</button>
       </div>
     </div>
     <div class="stage" id="stage">
       <div class="world" id="world">
+        <div class="zones" id="zones"></div>
         <svg class="links" id="links" xmlns="http://www.w3.org/2000/svg"></svg>
         <div class="nodes" id="nodes"></div>
       </div>
@@ -416,6 +471,13 @@ body.dragging,body.dragging *{cursor:grabbing !important}
       <input type="text" id="fName" placeholder="比如：李建国" maxlength="20" />
     </div>
     <div class="field">
+      <label>挂在哪一家（选爸爸 / 妈妈）</label>
+      <div class="pickers">
+        <select id="fFather" title="爸爸是谁"></select>
+        <select id="fMother" title="妈妈是谁"></select>
+      </div>
+    </div>
+    <div class="field">
       <label>性别</label>
       <div class="seg" id="fSex">
         <button type="button" data-v="m">👦 男</button>
@@ -443,6 +505,20 @@ body.dragging,body.dragging *{cursor:grabbing !important}
 </div>
 
 <div class="toast" id="toast"></div>
+
+<!-- ===================== 小询问 ===================== -->
+<div class="modal" id="askModal" hidden>
+  <div class="sheet ask" role="dialog" aria-modal="true">
+    <div class="sheet-head">
+      <h3 id="askTitle">放到别的家族？</h3>
+    </div>
+    <p class="ask-text" id="askText"></p>
+    <div class="sheet-foot">
+      <button class="btn plain" id="askNo">只移动位置</button>
+      <button class="btn primary" id="askYes">挂到这家</button>
+    </div>
+  </div>
+</div>
 
 <script>
 (function () {
@@ -503,7 +579,8 @@ body.dragging,body.dragging *{cursor:grabbing !important}
   function newNode(extra) {
     var n = {
       id: newId(), call: '', name: '', gender: 'm', birth: '',
-      alive: true, callAuto: true, father: null, mother: null, ord: 0
+      alive: true, callAuto: true, father: null, mother: null, ord: 0,
+      collapsed: false, mx: null, my: null
     };
     if (extra) for (var k in extra) n[k] = extra[k];
     state.nodes[n.id] = n;
@@ -539,13 +616,18 @@ body.dragging,body.dragging *{cursor:grabbing !important}
         callAuto: s.callAuto !== false,
         father: s.father && src[s.father] ? s.father : null,
         mother: s.mother && src[s.mother] ? s.mother : null,
-        ord: typeof s.ord === 'number' && isFinite(s.ord) ? s.ord : 0
+        ord: typeof s.ord === 'number' && isFinite(s.ord) ? s.ord : 0,
+        collapsed: s.collapsed === true,
+        mx: typeof s.mx === 'number' && isFinite(s.mx) ? s.mx : null,
+        my: typeof s.my === 'number' && isFinite(s.my) ? s.my : null,
+        mate: s.mate && src[s.mate] ? s.mate : null
       };
     });
     Object.keys(nodes).forEach(function (k) {
       var n = nodes[k];
       if (n.father === k) n.father = null;
       if (n.mother === k) n.mother = null;
+      if (n.mate === k) n.mate = null;
     });
     var rootId = data.rootId && nodes[data.rootId] ? data.rootId : ids[0];
     return { rootId: rootId, nodes: nodes, calc: data.calc || {} };
@@ -631,6 +713,14 @@ body.dragging,body.dragging *{cursor:grabbing !important}
       if (n.mother && nodes[n.mother] && kids[n.mother].indexOf(id) < 0) kids[n.mother].push(id);
     });
     function bv(x) { return nodes[x].birth || '9999-99-99'; }
+    /* 手动指定的配偶（还没孩子也能连成一对） */
+    ids.forEach(function (id) {
+      var m = nodes[id].mate;
+      if (m && nodes[m] && m !== id) {
+        if (spouses[id].indexOf(m) < 0) spouses[id].push(m);
+        if (spouses[m].indexOf(id) < 0) spouses[m].push(id);
+      }
+    });
     ids.forEach(function (id) {
       kids[id].sort(function (a, b) {
         var oa = ordOf(a), ob = ordOf(b);
@@ -889,15 +979,74 @@ body.dragging,body.dragging *{cursor:grabbing !important}
   }
 
   /* =========================================================
-     3. 布局
+     3. 布局：按「家族分区」排树，可手动微调
      ========================================================= */
-  var CARD_W = 176, CARD_H = 138, GAP_X = 36, MATE_GAP = 16, ROW_GAP = 96, PAD = 72;
+  var CARD_W = 176, CARD_H = 138, GAP_X = 40, MATE_GAP = 18, ROW_GAP = 96;
+  var PAD = 56, ZONE_GAP = 72, ZONE_TOP = 42, ZONE_PAD = 18;
+
+  /* 夫妻（有共同孩子）合成一个家庭单元 */
+  function buildUnits(g) {
+    var unitOf = {}, units = [], used = {};
+    g.ids.forEach(function (id) {
+      if (used[id]) return;
+      used[id] = 1;
+      var partner = null, sp = g.spouses[id] || [];
+      for (var i = 0; i < sp.length; i++) {
+        if (sp[i] !== id && g.nodes[sp[i]] && !used[sp[i]]) { partner = sp[i]; break; }
+      }
+      var members = [id];
+      if (partner) { used[partner] = 1; members.push(partner); }
+      members.sort(function (a, b) {
+        return (g.nodes[a].gender === 'm' ? 0 : 1) - (g.nodes[b].gender === 'm' ? 0 : 1);
+      });
+      var u = {
+        key: members.join('|'), members: members,
+        width: members.length * CARD_W + (members.length - 1) * MATE_GAP,
+        kids: [], parent: null, gen: 0, sw: 0, x: 0, y: 0, zone: null, desc: 0
+      };
+      members.forEach(function (m) { unitOf[m] = u; });
+      units.push(u);
+    });
+    return { units: units, unitOf: unitOf };
+  }
+
+  /* 这个家庭单元里「和上一代血缘相连」的那个人（夫妻拖谁都按他算排行） */
+  function unitAnchor(u, pu) {
+    if (!u) return null;
+    var i, n, ps;
+    for (i = 0; i < u.members.length; i++) {
+      n = state.nodes[u.members[i]];
+      if (!n) continue;
+      ps = [n.father, n.mother];
+      if (pu) {
+        if (ps.some(function (p) { return p && pu.members.indexOf(p) >= 0; })) return u.members[i];
+      } else if (n.father || n.mother) return u.members[i];
+    }
+    return u.members[0];
+  }
+
+  /* 这个家庭单元挂在哪个父母单元下面（优先看男性成员那一支） */
+  function unitParentOf(u, g, unitOf) {
+    var order = u.members.slice().sort(function (a, b) {
+      return (g.nodes[a].gender === 'm' ? 0 : 1) - (g.nodes[b].gender === 'm' ? 0 : 1);
+    });
+    for (var i = 0; i < order.length; i++) {
+      var n = g.nodes[order[i]];
+      var cands = [n.father, n.mother];
+      for (var j = 0; j < cands.length; j++) {
+        var p = cands[j];
+        if (p && g.nodes[p] && unitOf[p] && unitOf[p] !== u) return unitOf[p];
+      }
+    }
+    return null;
+  }
 
   function computeLayout(g) {
-    var nodes = g.nodes;
-    var gen = {}, order = [];
-    var rootId = state.rootId;
+    var nodes = g.nodes, rootId = state.rootId;
+    var U = buildUnits(g), units = U.units, unitOf = U.unitOf;
 
+    /* ---------- 代际 ---------- */
+    var gen = {}, order = [];
     if (rootId && nodes[rootId]) {
       gen[rootId] = 0; order.push(rootId);
       for (var i = 0; i < order.length; i++) {
@@ -907,157 +1056,230 @@ body.dragging,body.dragging *{cursor:grabbing !important}
         if (n.mother && nodes[n.mother]) ups.push([n.mother, -1]);
         (g.kids[id] || []).forEach(function (c) { ups.push([c, 1]); });
         for (var j = 0; j < ups.length; j++) {
-          var x = ups[j][0], d = ups[j][1];
-          if (!(x in gen)) { gen[x] = gg + d; order.push(x); }
+          if (!(ups[j][0] in gen)) { gen[ups[j][0]] = gg + ups[j][1]; order.push(ups[j][0]); }
         }
       }
     }
-    g.ids.forEach(function (id) {
-      if (!(id in gen)) { gen[id] = 0; order.push(id); }
+    g.ids.forEach(function (id) { if (!(id in gen)) gen[id] = 0; });
+    units.forEach(function (u) {
+      u.gen = Math.min.apply(null, u.members.map(function (m) { return gen[m]; }));
     });
 
-    var gens = [];
-    Object.keys(gen).forEach(function (k) {
-      var v = gen[k];
-      if (gens.indexOf(v) < 0) gens.push(v);
+    /* ---------- 家庭树 ---------- */
+    units.forEach(function (u) { u.parent = unitParentOf(u, g, unitOf); });
+    units.forEach(function (u) {
+      var seen = {}, cur = u;
+      while (cur) {
+        if (seen[cur.key]) { cur.parent = null; break; }
+        seen[cur.key] = 1;
+        cur = cur.parent;
+      }
     });
-    gens.sort(function (a, b) { return a - b; });
-
-    var byGen = {};
-    gens.forEach(function (v) { byGen[v] = []; });
-    order.forEach(function (id) { byGen[gen[id]].push(id); });
-
-    var unitOf = {};
-    var rows = {};
-    var unitIdx = {};   /* 每个人在上一行里的列号，用来让子女跟着父母排 */
-
-    function parentUnitIdx(id) {
-      var n = nodes[id];
-      if (n.father && unitIdx[n.father] != null) return unitIdx[n.father];
-      if (n.mother && unitIdx[n.mother] != null) return unitIdx[n.mother];
-      return 1e6;
-    }
-
-    gens.forEach(function (gg) {
-      /* 行内排序：先跟父母的列，再按兄弟姐妹排行，保证左邻右舍就是长幼顺序 */
-      var rowIds = byGen[gg].slice().sort(function (a, b) {
-        var ia = parentUnitIdx(a), ib = parentUnitIdx(b);
-        if (ia !== ib) return ia - ib;
-        var oa = ordOf(a), ob = ordOf(b);
+    units.forEach(function (u) { u.kids = []; });
+    units.forEach(function (u) { if (u.parent) u.parent.kids.push(u); });
+    units.forEach(function (u) {
+      u.kids.forEach(function (k) { k.anchor = unitAnchor(k, u); });
+      u.kids.sort(function (a, b) {
+        var oa = ordOf(a.anchor), ob = ordOf(b.anchor);
         if (oa !== ob) return oa - ob;
-        var x = birthKey(a), y = birthKey(b);
-        return x < y ? -1 : x > y ? 1 : 0;
+        var ba = birthKey(a.anchor), bb = birthKey(b.anchor);
+        return ba < bb ? -1 : ba > bb ? 1 : 0;
       });
-      var set = {}, used = {};
-      rowIds.forEach(function (id) { set[id] = 1; });
-      var units = [];
-      rowIds.forEach(function (id) {
-        if (used[id]) return;
-        used[id] = 1;
-        var partner = null;
-        var kidsOfId = g.kids[id] || [];
-        for (var i = 0; i < kidsOfId.length; i++) {
-          var c = nodes[kidsOfId[i]];
-          var other = c.father === id ? c.mother : (c.mother === id ? c.father : null);
-          if (other && other !== id && set[other] && !used[other]) { partner = other; break; }
-        }
-        var members = [id];
-        if (partner) { used[partner] = 1; members.push(partner); }
-        members.sort(function (x, y) { return (nodes[x].gender === 'm' ? 0 : 1) - (nodes[y].gender === 'm' ? 0 : 1); });
-        var u = { members: members, gen: gg, width: members.length * CARD_W + (members.length - 1) * MATE_GAP, x: 0, desired: 0, ord: 0 };
-        members.forEach(function (m) { unitOf[m] = u; });
-        units.push(u);
-      });
-      rows[gg] = units;
-      units.forEach(function (u, i) { u.members.forEach(function (m) { unitIdx[m] = i; }); });
-      var cursor = 0;
-      units.forEach(function (u, i) { u.x = cursor; u.ord = i; cursor += u.width + GAP_X; });
-      var total = cursor - GAP_X;
-      units.forEach(function (u) { u.x -= total / 2; });
     });
 
-    /* 迭代让方块对准自己的家人 */
-    for (var it = 0; it < 18; it++) {
-      gens.forEach(function (gg) {
-        var row = rows[gg];
-        row.forEach(function (u, i) { u.ord = i; });
-        row.forEach(function (u) {
-          var sum = 0, cnt = 0;
-          u.members.forEach(function (m) {
-            var n = nodes[m];
-            [n.father, n.mother].forEach(function (p) {
-              if (!p || !nodes[p]) return;
-              var pu = unitOf[p];
-              if (pu && pu !== u) { sum += pu.x + pu.width / 2; cnt++; }
-            });
-            (g.kids[m] || []).forEach(function (c) {
-              var cu = unitOf[c];
-              if (cu && cu !== u) { sum += cu.x + cu.width / 2; cnt++; }
-            });
-          });
-          u.desired = cnt ? sum / cnt : u.x + u.width / 2;
-        });
-      });
-      gens.forEach(function (gg) {
-        var row = rows[gg].slice().sort(function (a, b) { return a.ord - b.ord; });
-        var cursor = -1e9;
-        row.forEach(function (u) {
-          u.x = Math.max(u.desired - u.width / 2, cursor + GAP_X);
-          cursor = u.x + u.width;
-        });
-        var sh = 0;
-        row.forEach(function (u) { sh += (u.desired - u.width / 2) - u.x; });
-        sh = sh / row.length;
-        row.forEach(function (u) { u.x += sh; });
+    /* ---------- 折叠 ---------- */
+    var hidden = {};
+    function hideSubtree(u) {
+      u.kids.forEach(function (k) {
+        k.members.forEach(function (m) { hidden[m] = 1; });
+        hideSubtree(k);
       });
     }
+    units.forEach(function (u) {
+      if (u.members.some(function (m) { return nodes[m].collapsed; })) hideSubtree(u);
+    });
+    function isHiddenUnit(u) {
+      return u.members.every(function (m) { return hidden[m]; });
+    }
 
-    var pos = {}, minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-    gens.forEach(function (gg) {
-      var y = gg * (CARD_H + ROW_GAP);
-      rows[gg].forEach(function (u) {
-        u.members.forEach(function (m, i) {
-          var x = u.x + i * (CARD_W + MATE_GAP);
-          pos[m] = { x: x, y: y };
-          if (x < minX) minX = x;
-          if (x + CARD_W > maxX) maxX = x + CARD_W;
-          if (y < minY) minY = y;
-          if (y + CARD_H > maxY) maxY = y + CARD_H;
-        });
+    /* ---------- 分区 ---------- */
+    var zones = [];
+    units.forEach(function (u) {
+      if (u.parent || isHiddenUnit(u)) return;
+      var z = { root: u, units: [], label: '', minGen: 1e9, x: 0, y: 0, w: 0, h: 0, key: u.key, empty: false };
+      (function collect(uu) {
+        z.units.push(uu);
+        z.minGen = Math.min(z.minGen, uu.gen);
+        uu.zone = z;
+        uu.kids.forEach(function (k) { if (!isHiddenUnit(k)) collect(k); });
+      })(u);
+      z.label = u.members.map(function (m) { return nodes[m].call || nodes[m].name || '家人'; }).join(' · ');
+      zones.push(z);
+    });
+
+    /* ---------- 排布：每棵树各自紧凑，再并排放 ---------- */
+    function measure(u) {
+      var w = u.width;
+      if (u.kids.length) {
+        var sum = 0;
+        u.kids.forEach(function (k, i) { sum += (i ? GAP_X : 0) + measure(k); });
+        w = Math.max(w, sum);
+      }
+      u.sw = w;
+      return w;
+    }
+    function place(u, left) {
+      u.x = left + (u.sw - u.width) / 2;
+      if (!u.kids.length) return;
+      var sum = 0;
+      u.kids.forEach(function (k, i) { sum += (i ? GAP_X : 0) + k.sw; });
+      var cx = left + (u.sw - sum) / 2;
+      u.kids.forEach(function (k) { place(k, cx); cx += k.sw + GAP_X; });
+    }
+    function shiftX(u, dx) {
+      u.x += dx;
+      u.kids.forEach(function (k) { shiftX(k, dx); });
+    }
+
+    var zx = 0;
+    zones.forEach(function (z) {
+      measure(z.root);
+      place(z.root, 0);
+      z.units.forEach(function (u) { u.y = (u.gen - z.minGen) * (CARD_H + ROW_GAP); });
+      shiftX(z.root, zx);
+      z.x = zx;
+      z.w = z.root.sw;
+      zx += z.w + ZONE_GAP;
+    });
+
+    /* ---------- 落到每个方块上（手动位置优先） ---------- */
+    var pos = {};
+    units.forEach(function (u) {
+      if (isHiddenUnit(u)) return;
+      u.members.forEach(function (m, i) {
+        var n = nodes[m];
+        var x = u.x + i * (CARD_W + MATE_GAP), y = u.y;
+        if (typeof n.mx === 'number' && typeof n.my === 'number') { x = n.mx; y = n.my; }
+        pos[m] = { x: x, y: y };
       });
     });
-    if (!isFinite(minX)) { minX = 0; maxX = CARD_W; minY = 0; maxY = CARD_H; }
-
-    var dx = PAD - minX, dy = PAD - minY;
+    /* 固定原点，不随手动挪动整体漂移 */
+    var dx = PAD, dy = PAD + ZONE_TOP;
     Object.keys(pos).forEach(function (id) { pos[id].x += dx; pos[id].y += dy; });
 
-    var links = [];
-    g.ids.forEach(function (id) {
-      var n = nodes[id];
-      if (!pos[id]) return;
-      var pars = [n.father, n.mother].filter(function (p) { return p && pos[p]; });
-      if (!pars.length) return;
-      var cp = pos[id];
-      var cx = cp.x + CARD_W / 2;
-      if (pars.length === 2) {
-        var u1 = unitOf[pars[0]], u2 = unitOf[pars[1]];
-        if (u1 && u1 === u2) {
-          var p1 = pos[pars[0]], p2 = pos[pars[1]];
-          var left = Math.min(p1.x, p2.x), right = Math.max(p1.x, p2.x) + CARD_W;
-          links.push({ x1: (left + right) / 2, y1: p1.y + CARD_H, x2: cx, y2: cp.y, mid: true });
-          return;
-        }
+    /* ---------- 分区底板 ---------- */
+    var w = CARD_W + PAD * 2, h = CARD_H + PAD * 2;
+    zones.forEach(function (z) {
+      var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      z.units.forEach(function (u) {
+        u.members.forEach(function (m) {
+          var p = pos[m];
+          if (!p) return;
+          x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y);
+          x1 = Math.max(x1, p.x + CARD_W); y1 = Math.max(y1, p.y + CARD_H);
+        });
+      });
+      if (!isFinite(x0)) { z.empty = true; return; }
+      z.x = x0 - ZONE_PAD; z.y = y0 - ZONE_TOP;
+      z.w = x1 - x0 + ZONE_PAD * 2;
+      z.h = y1 - y0 + ZONE_TOP + ZONE_PAD;
+      w = Math.max(w, z.x + z.w + PAD);
+      h = Math.max(h, z.y + z.h + PAD);
+    });
+    Object.keys(pos).forEach(function (id) {
+      w = Math.max(w, pos[id].x + CARD_W + PAD);
+      h = Math.max(h, pos[id].y + CARD_H + PAD);
+    });
+
+    /* ---------- 连线 ---------- */
+    var paths = [], dots = [], folds = [];
+
+    function famPoint(u) {
+      if (u.members.length === 2) {
+        var a = pos[u.members[0]], b = pos[u.members[1]];
+        var L = a.x <= b.x ? a : b, R = a.x <= b.x ? b : a;
+        return { x: (L.x + CARD_W + R.x) / 2, y: (L.y + R.y) / 2 + CARD_H / 2 };
       }
-      pars.forEach(function (p) {
-        links.push({ x1: pos[p].x + CARD_W / 2, y1: pos[p].y + CARD_H, x2: cx, y2: cp.y, mid: false });
+      var p = pos[u.members[0]];
+      return { x: p.x + CARD_W / 2, y: p.y + CARD_H };
+    }
+
+    /* 夫妻关系线 */
+    units.forEach(function (u) {
+      if (u.members.length !== 2 || isHiddenUnit(u)) return;
+      var a = pos[u.members[0]], b = pos[u.members[1]];
+      if (!a || !b) return;
+      var L = a.x <= b.x ? a : b, R = a.x <= b.x ? b : a;
+      var y1 = L.y + CARD_H / 2, y2 = R.y + CARD_H / 2;
+      var x1 = L.x + CARD_W, x2 = R.x;
+      if (x2 < x1) { x1 = L.x + CARD_W / 2; x2 = R.x + CARD_W / 2; }
+      paths.push({ d: 'M' + x1 + ',' + y1 + ' L' + x2 + ',' + y2, w: 4 });
+    });
+
+    /* 亲子线：从夫妻线中点下落，横一条「总线」，再分到每个孩子 */
+    units.forEach(function (u) {
+      if (isHiddenUnit(u)) return;
+      var kids = u.kids.filter(function (k) { return !isHiddenUnit(k); });
+      if (!kids.length) return;
+      var fp = famPoint(u);
+      var targets = [];
+      kids.forEach(function (k) {
+        k.members.forEach(function (m) {
+          var n = nodes[m];
+          if (u.members.indexOf(n.father) < 0 && u.members.indexOf(n.mother) < 0) return;
+          var p = pos[m];
+          if (p) targets.push({ x: p.x + CARD_W / 2, y: p.y });
+        });
+      });
+      if (!targets.length) return;
+      var topY = Math.min.apply(null, targets.map(function (t) { return t.y; }));
+      var busY = fp.y + Math.max(18, Math.min(60, (topY - fp.y) * 0.5));
+      var xs = targets.map(function (t) { return t.x; }).concat([fp.x]);
+      var xa = Math.min.apply(null, xs), xb = Math.max.apply(null, xs);
+      paths.push({ d: 'M' + fp.x + ',' + fp.y + ' V' + busY, w: 3 });
+      if (xb - xa > 1) paths.push({ d: 'M' + xa + ',' + busY + ' H' + xb, w: 3 });
+      targets.forEach(function (t) {
+        paths.push({ d: 'M' + t.x + ',' + busY + ' V' + t.y, w: 3 });
+        dots.push({ x: t.x, y: t.y });
+      });
+    });
+
+    /* 姻亲线：另一半接到了别的家族，用虚线牵过去 */
+    g.ids.forEach(function (id) {
+      var n = nodes[id], p1 = pos[id];
+      if (!p1 || hidden[id]) return;
+      var myUnit = unitOf[id];
+      [n.father, n.mother].forEach(function (pid) {
+        if (!pid || !nodes[pid] || hidden[pid] || !pos[pid]) return;
+        var pu = unitOf[pid];
+        if (!pu || isHiddenUnit(pu)) return;
+        if (myUnit && myUnit.parent === pu) return;
+        var fp = famPoint(pu);
+        paths.push({ d: elbow(fp.x, fp.y, p1.x + CARD_W / 2, p1.y), w: 2.5, dashed: true });
+      });
+    });
+
+    /* 收起按钮的位置：挂在家庭单元底下 */
+    function calcDesc(u) {
+      u.desc = u.kids.reduce(function (s, k) { return s + k.members.length + calcDesc(k); }, 0);
+      return u.desc;
+    }
+    units.forEach(calcDesc);
+    units.forEach(function (u) {
+      if (isHiddenUnit(u)) return;
+      if (!u.desc) return;
+      var fp = famPoint(u);
+      folds.push({
+        key: u.key, ids: u.members.slice(), x: fp.x, y: fp.y,
+        n: u.desc,
+        folded: u.members.some(function (m) { return nodes[m].collapsed; })
       });
     });
 
     return {
-      pos: pos,
-      links: links,
-      w: (maxX - minX) + PAD * 2,
-      h: (maxY - minY) + PAD * 2
+      pos: pos, paths: paths, dots: dots, zones: zones, folds: folds,
+      unitOf: unitOf, units: units, hidden: hidden,
+      w: w, h: h, hiddenCount: Object.keys(hidden).length
     };
   }
 
@@ -1082,10 +1304,14 @@ body.dragging,body.dragging *{cursor:grabbing !important}
   var worldEl = $('#world');
   var linksEl = $('#links');
   var nodesEl = $('#nodes');
+  var zonesEl = $('#zones');
+  var lastLayout = null, lastPos = {};
 
   function render() {
     var g = buildGraph();
     var L = computeLayout(g);
+    lastLayout = L;
+    lastPos = L.pos;
     worldW = L.w; worldH = L.h;
     worldEl.style.width = worldW + 'px';
     worldEl.style.height = worldH + 'px';
@@ -1094,13 +1320,39 @@ body.dragging,body.dragging *{cursor:grabbing !important}
     linksEl.setAttribute('viewBox', '0 0 ' + worldW + ' ' + worldH);
 
     var svg = '';
-    L.links.forEach(function (l) {
-      svg += '<path d="' + elbow(l.x1, l.y1, l.x2, l.y2) + '" fill="none" stroke="#4b3a2f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity=".8"/>';
+    L.paths.forEach(function (p) {
+      svg += '<path d="' + p.d + '" fill="none" stroke="#4b3a2f" stroke-width="' + (p.w || 3) +
+        '" stroke-linecap="round" stroke-linejoin="round" opacity="' + (p.dashed ? '.38' : '.82') + '"' +
+        (p.dashed ? ' stroke-dasharray="8 8"' : '') + '/>';
     });
-    L.links.forEach(function (l) {
-      svg += '<circle cx="' + l.x2 + '" cy="' + l.y2 + '" r="4.5" fill="#fff" stroke="#4b3a2f" stroke-width="3"/>';
+    L.dots.forEach(function (d) {
+      svg += '<circle cx="' + d.x + '" cy="' + d.y + '" r="4" fill="#fff" stroke="#4b3a2f" stroke-width="3"/>';
     });
     linksEl.innerHTML = svg;
+
+    /* 家族分区底板 */
+    var zh = '';
+    L.zones.forEach(function (z) {
+      if (z.empty) return;
+      var folded = z.root.members.every(function (m) { return g.nodes[m].collapsed; });
+      zh += '<div class="zone" style="left:' + z.x + 'px;top:' + z.y + 'px;width:' + z.w + 'px;height:' + z.h + 'px">' +
+        '<button class="zone-tab" data-zone="' + esc(z.key) + '" title="点一下收起 / 展开这个家族">' +
+          '<span>' + esc(z.label) + ' 家</span><b>' + (folded ? '▸' : '▾') + '</b>' +
+        '</button>' +
+      '</div>';
+    });
+    zonesEl.innerHTML = zh;
+
+    /* 收起 / 展开的小纽 */
+    var fh = '';
+    L.folds.forEach(function (f) {
+      var bottom = 0;
+      f.ids.forEach(function (m) { var p = L.pos[m]; if (p) bottom = Math.max(bottom, p.y + CARD_H); });
+      fh += '<button class="fold-badge' + (f.folded ? ' folded' : '') + '" data-fold="' + esc(f.key) + '" ' +
+        'style="left:' + f.x + 'px;top:' + (bottom + 3) + 'px" ' +
+        'title="收起 / 展开这一支下面的 ' + f.n + ' 位家人">' +
+        '<b>' + (f.folded ? '▸' : '▾') + '</b><i>' + f.n + '</i></button>';
+    });
 
     var html = '';
     g.ids.forEach(function (id) {
@@ -1111,14 +1363,15 @@ body.dragging,body.dragging *{cursor:grabbing !important}
       if (id === state.rootId) cls.push('root');
       if (newIds.indexOf(id) >= 0) cls.push('pop');
       var hasF = !!n.father, hasM = !!n.mother;
+      var hasMate = (g.spouses[id] || []).some(function (sid) { return sid !== id && state.nodes[sid]; });
       var canAddParent = !(hasF && hasM);
       var sex = n.gender === 'f' ? '♀ 女' : '♂ 男';
       var meta = fmtBirth(n.birth) + (n.alive ? '' : ' · 🕯 已故');
-      var sibs = siblingIds(n);
-      var tip = sibs.length > 1 ? '拖到兄弟姐妹上可以调整排行' : '';
+      var tip = '拖动可挪位置；拖到兄弟姐妹身上可以调排行';
       html += '<div class="' + cls.join(' ') + '" data-id="' + id + '" title="' + tip + '" style="left:' + p.x + 'px;top:' + p.y + 'px">' +
         (id === state.rootId ? '<span class="p-star" title="这棵树的起点">⭐</span>' : '') +
         '<button class="p-cmp" data-act="cmp" title="放进亲戚计算器">⇄</button>' +
+        (hasMate ? '' : '<button class="p-mate" data-act="addspouse" title="给 TA 加一位配偶">♥</button>') +
         '<div class="p-head"><span class="p-call" title="' + esc(n.call) + '">' + esc(n.call || '未命名') + '</span><span class="p-sex">' + sex + '</span></div>' +
         '<div class="p-name" title="' + esc(n.name) + '">' + esc(n.name || '点一下填姓名') + '</div>' +
         '<div class="p-meta">' + esc(meta) + '</div>' +
@@ -1128,10 +1381,11 @@ body.dragging,body.dragging *{cursor:grabbing !important}
         '</div>' +
       '</div>';
     });
-    nodesEl.innerHTML = html;
+    nodesEl.innerHTML = fh + html;
     newIds = [];
 
-    $('#countTip').textContent = '共 ' + g.ids.length + ' 位家人';
+    $('#countTip').textContent = '共 ' + g.ids.length + ' 位家人' +
+      (L.hiddenCount ? ' · 收起 ' + L.hiddenCount + ' 位' : '');
     $('#demoBtn').style.display = g.ids.length <= 1 ? '' : 'none';
 
     applyView();
@@ -1231,34 +1485,58 @@ body.dragging,body.dragging *{cursor:grabbing !important}
   function addParent(id) {
     var n = state.nodes[id];
     if (!n) return;
-    var slotKey = !n.father ? 'father' : (!n.mother ? 'mother' : null);
-    if (!slotKey) { toast('这位的爸爸妈妈都已经在树上啦'); return; }
-    var isFather = slotKey === 'father';
-    var p = newNode({ gender: isFather ? 'm' : 'f' });
-    n[slotKey] = p.id;
+    var hadF = !!n.father, hadM = !!n.mother;
+    if (hadF && hadM) { toast('这位的爸爸妈妈都已经在树上啦'); return; }
+    var added = [];
+    if (!hadF) { var f = newNode({ gender: 'm' }); n.father = f.id; added.push(f); }
+    if (!hadM) { var mo = newNode({ gender: 'f' }); n.mother = mo.id; added.push(mo); }
 
-    /* 同一个爸妈的兄弟姐妹，也一起补上这位双亲 */
-    var existing = isFather ? n.mother : n.father;
-    if (existing && state.nodes[existing]) {
-      var g = buildGraph();
-      (g.kids[existing] || []).forEach(function (sibId) {
-        if (sibId === id) return;
-        var s = state.nodes[sibId];
-        if (!s) return;
-        if (s[slotKey]) return;
-        var otherKey = isFather ? 'mother' : 'father';
-        if (s[otherKey] !== existing) return;
-        s[slotKey] = p.id;
-      });
+    /* 已知一位双亲时，把另一位也补给同一对父母的兄弟姐妹 */
+    if (hadF || hadM) {
+      var exist = hadF ? n.father : n.mother;
+      var slotKey = hadF ? 'mother' : 'father';
+      var newId = hadF ? n.mother : n.father;
+      if (exist && state.nodes[exist]) {
+        var g = buildGraph();
+        (g.kids[exist] || []).forEach(function (sibId) {
+          if (sibId === id) return;
+          var s = state.nodes[sibId];
+          if (!s || s[slotKey]) return;
+          var otherKey = hadF ? 'father' : 'mother';
+          if (s[otherKey] !== exist) return;
+          s[slotKey] = newId;
+        });
+      }
     }
 
-    autoCall(p.id);
+    added.forEach(function (p) { autoCall(p.id); });
     render();
     saveLocal();
-    openEditor(p.id, true);
-    ensureVisible(p.id);
+    openEditor(added[0].id, true);
+    ensureVisible(added[0].id);
   }
 
+  /* 加一位配偶（还没孩子也能先连起来） */
+  function addSpouse(id) {
+    var n = state.nodes[id];
+    if (!n) return;
+    var g = buildGraph();
+    if ((g.spouses[id] || []).some(function (s) { return s !== id && state.nodes[s]; })) {
+      toast('这位已经有另一半啦');
+      return;
+    }
+    var sp = newNode({ gender: n.gender === 'm' ? 'f' : 'm' });
+    sp.mate = id;
+    n.mate = sp.id;
+    autoCall(sp.id);
+    newIds = [sp.id];
+    render();
+    saveLocal();
+    openEditor(sp.id, true);
+    ensureVisible(sp.id);
+  }
+
+  /* 加一位孩子 */
   function addChild(id) {
     var n = state.nodes[id];
     if (!n) return;
@@ -1276,6 +1554,12 @@ body.dragging,body.dragging *{cursor:grabbing !important}
       var other = asFather ? sib.mother : sib.father;
       if (other && state.nodes[other] && !partner) partner = other;
     });
+    /* 之前手动加过配偶（哪怕还没孩子）也自动带上 */
+    if (!partner) {
+      (g.spouses[id] || []).forEach(function (sid) {
+        if (!partner && sid !== id && state.nodes[sid]) partner = sid;
+      });
+    }
     if (partner) c[asFather ? 'mother' : 'father'] = partner;
 
     /* 新孩子排在现有兄弟姐妹最后，想调先后直接拖方块 */
@@ -1302,6 +1586,7 @@ body.dragging,body.dragging *{cursor:grabbing !important}
       var n = state.nodes[k];
       if (n.father === id) n.father = null;
       if (n.mother === id) n.mother = null;
+      if (n.mate === id) n.mate = null;
     });
     delete state.nodes[id];
     if (calc.A === id) calc.A = null;
@@ -1332,7 +1617,10 @@ body.dragging,body.dragging *{cursor:grabbing !important}
     if (!n) return;
     editingId = id;
     editingIsNew = !!isNew;
-    editBackup = { call: n.call, name: n.name, gender: n.gender, birth: n.birth, alive: n.alive, callAuto: n.callAuto };
+    editBackup = {
+      call: n.call, name: n.name, gender: n.gender, birth: n.birth, alive: n.alive,
+      callAuto: n.callAuto, father: n.father, mother: n.mother
+    };
     deleteArmed = false;
     $('#btnDelete').textContent = '删除';
     $('#btnDelete').style.display = id === state.rootId ? 'none' : '';
@@ -1342,6 +1630,7 @@ body.dragging,body.dragging *{cursor:grabbing !important}
     fBirth.value = n.birth || '';
     fAlive.checked = n.alive !== false;
     setSex(n.gender);
+    fillParentSelects(id);
     callEdited = n.callAuto === false;
     $('#callHint').textContent = callEdited
       ? '💡 你改过称呼了，之后不会被自动覆盖。'
@@ -1349,6 +1638,30 @@ body.dragging,body.dragging *{cursor:grabbing !important}
     modal.hidden = false;
     document.body.style.overflow = 'hidden';
     setTimeout(function () { fName.focus(); }, 80);
+  }
+
+  /* 「挂在哪一家」下拉：不能选自己和自己的后代 */
+  function fillParentSelects(id) {
+    var banned = {};
+    banned[id] = 1;
+    (function mark(x) {
+      Object.keys(state.nodes).forEach(function (k) {
+        var n = state.nodes[k];
+        if ((n.father === x || n.mother === x) && !banned[k]) { banned[k] = 1; mark(k); }
+      });
+    })(id);
+    var opts = '<option value="">— 不详 —</option>';
+    Object.keys(state.nodes).forEach(function (k) {
+      if (banned[k]) return;
+      var n = state.nodes[k];
+      opts += '<option value="' + k + '">' + esc((n.call || '未命名') + (n.name ? '·' + n.name : '')) +
+        (n.gender === 'f' ? ' ♀' : ' ♂') + '</option>';
+    });
+    var ff = $('#fFather'), fm = $('#fMother');
+    ff.innerHTML = opts;
+    fm.innerHTML = opts;
+    ff.value = state.nodes[id].father || '';
+    fm.value = state.nodes[id].mother || '';
   }
 
   function closeModal() {
@@ -1376,6 +1689,7 @@ body.dragging,body.dragging *{cursor:grabbing !important}
       } else if (editBackup) {
         n.call = editBackup.call; n.name = editBackup.name; n.gender = editBackup.gender;
         n.birth = editBackup.birth; n.alive = editBackup.alive; n.callAuto = editBackup.callAuto;
+        n.father = editBackup.father; n.mother = editBackup.mother;
       }
     }
     closeModal();
@@ -1396,13 +1710,29 @@ body.dragging,body.dragging *{cursor:grabbing !important}
     if (!editingId) return;
     var n = state.nodes[editingId];
     if (!n) { closeModal(); return; }
+    var nf = $('#fFather').value || null;
+    var nm = $('#fMother').value || null;
+    if (nf && nm && nf === nm) { toast('爸爸和妈妈不能是同一个人呀'); return; }
+    var changedParents = (nf !== n.father) || (nm !== n.mother);
+
+    n.father = nf;
+    n.mother = nm;
     n.call = fCall.value.trim() || '家人';
     n.name = fName.value.trim();
     n.gender = curSex;
     n.birth = fBirth.value || '';
     n.alive = fAlive.checked;
     n.callAuto = !callEdited;
+    if (changedParents) {
+      /* 换了父母：排到新兄弟姐妹的最后，称呼重新按关系算 */
+      var mx = -1;
+      siblingIds(n).forEach(function (s) { if (s !== editingId) mx = Math.max(mx, ordOf(s)); });
+      n.ord = mx + 1;
+      n.callAuto = true;
+    }
     closeModal();
+    if (changedParents) refreshAutoCalls();
+    else if (n.callAuto && editingId !== state.rootId) autoCall(editingId);
     render();
     saveLocal();
   }
@@ -1451,6 +1781,8 @@ body.dragging,body.dragging *{cursor:grabbing !important}
   var panState = null;
 
   nodesEl.addEventListener('click', function (e) {
+    var fb = e.target.closest('[data-fold]');
+    if (fb) { toggleFold(String(fb.dataset.fold).split('|')); return; }
     var card = e.target.closest('.person');
     if (!card) return;
     if (suppressClick) { suppressClick = false; return; }
@@ -1460,10 +1792,25 @@ body.dragging,body.dragging *{cursor:grabbing !important}
       var act = btn.dataset.act;
       if (act === 'addparent') addParent(id);
       else if (act === 'addchild') addChild(id);
+      else if (act === 'addspouse') addSpouse(id);
       else if (act === 'cmp') putCalc(id);
       return;
     }
     openEditor(id, false);
+  });
+
+  /* 收起 / 展开一支 */
+  function toggleFold(ids) {
+    var anyOpen = ids.some(function (m) { return state.nodes[m] && !state.nodes[m].collapsed; });
+    ids.forEach(function (m) { if (state.nodes[m]) state.nodes[m].collapsed = anyOpen; });
+    render();
+    saveLocal();
+  }
+
+  zonesEl.addEventListener('click', function (e) {
+    var tab = e.target.closest('[data-zone]');
+    if (!tab) return;
+    toggleFold(String(tab.dataset.zone).split('|'));
   });
 
   nodesEl.addEventListener('pointerdown', function (e) {
@@ -1522,12 +1869,18 @@ body.dragging,body.dragging *{cursor:grabbing !important}
     if (!card) return null;
     var tid = card.dataset.id;
     if (tid === dragId) return null;
-    var a = state.nodes[dragId], b = state.nodes[tid];
+    var ua = lastLayout && lastLayout.unitOf ? lastLayout.unitOf[dragId] : null;
+    var ub = lastLayout && lastLayout.unitOf ? lastLayout.unitOf[tid] : null;
+    if (ua && ua === ub) return null;              /* 拖的是自己另一半 */
+    /* 按「这一家和上一代相连的那个人」来比较排行 */
+    var ia = ua ? unitAnchor(ua, ua.parent) : dragId;
+    var ib = ub ? unitAnchor(ub, ub.parent) : tid;
+    var a = state.nodes[ia], b = state.nodes[ib];
     if (!a || !b) return null;
     if (!a.father && !a.mother) return null;
     if (a.father !== b.father || a.mother !== b.mother) return null;
     var r = card.getBoundingClientRect();
-    return { id: tid, after: x > r.left + r.width / 2, el: card };
+    return { id: ib, from: ia, after: x > r.left + r.width / 2, el: card };
   }
   function clearSibHover() {
     if (!sibHoverEl) return;
@@ -1543,33 +1896,43 @@ body.dragging,body.dragging *{cursor:grabbing !important}
       hit.el.classList.toggle('ins-left', !hit.after);
       hit.el.classList.toggle('ins-right', hit.after);
     }
-    dragState.sib = hit ? { id: hit.id, after: hit.after } : null;
+    dragState.sib = hit ? { id: hit.id, from: hit.from, after: hit.after } : null;
   }
 
   window.addEventListener('pointerup', function (e) {
     if (dragState && dragState.active) {
+      var dragId = dragState.id;
       var slot = slotAt(e.clientX, e.clientY);
       var sib = dragState.sib;
+      var sx = dragState.sx, sy = dragState.sy;
       if (dragState.ghost) dragState.ghost.remove();
       document.body.classList.remove('dragging');
       ['#slotA', '#slotB'].forEach(function (sel) { $(sel).classList.remove('over'); });
       clearSibHover();
 
-      if (sib && moveSibling(dragState.id, sib.id, sib.after)) {
+      if (sib && moveSibling(sib.from || dragId, sib.id, sib.after)) {
         refreshAutoCalls();
-        newIds = [dragState.id];
+        newIds = [dragId];
         render();
         saveLocal();
-        toast('排行已调整');
+        toast('排行已调整，整家一起挪过去，称呼也跟着更新了');
       } else if (slot) {
         var key = slot.dataset.slot;
-        calc[key] = dragState.id;
+        calc[key] = dragId;
         renderCalc();
         saveLocal();
         toast('已放进 ' + key + ' 格');
         var card = document.querySelector('.calc-card');
         var r = card.getBoundingClientRect();
         if (r.top > window.innerHeight - 80) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      } else if (lastPos[dragId] && (Math.abs(e.clientX - sx) + Math.abs(e.clientY - sy) > 14)) {
+        var p0 = lastPos[dragId];
+        var wx = p0.x + (e.clientX - sx) / view.s;
+        var wy = p0.y + (e.clientY - sy) / view.s;
+        var z = zoneAtClient(e.clientX, e.clientY);
+        var home = lastLayout.unitOf[dragId] ? lastLayout.unitOf[dragId].zone : null;
+        if (z && home && z.key !== home.key && !z.empty) askReparent(dragId, wx, wy, z);
+        else moveCard(dragId, wx, wy);
       }
       suppressClick = true;
       setTimeout(function () { suppressClick = false; }, 60);
@@ -1577,6 +1940,94 @@ body.dragging,body.dragging *{cursor:grabbing !important}
     dragState = null;
     if (panState) { panState = null; stageEl.classList.remove('panning'); }
   });
+
+  function zoneAtClient(cx, cy) {
+    if (!lastLayout) return null;
+    var r = stageEl.getBoundingClientRect();
+    var wx = (cx - r.left - view.x) / view.s;
+    var wy = (cy - r.top - view.y) / view.s;
+    var zones = lastLayout.zones || [];
+    for (var i = 0; i < zones.length; i++) {
+      var z = zones[i];
+      if (z.empty) continue;
+      if (wx >= z.x && wx <= z.x + z.w && wy >= z.y && wy <= z.y + z.h) return z;
+    }
+    return null;
+  }
+
+  /* 手动挪位置（连线会跟着拉长） */
+  function moveCard(id, wx, wy) {
+    var n = state.nodes[id];
+    if (!n) return;
+    n.mx = Math.max(24, Math.round(wx));
+    n.my = Math.max(24, Math.round(wy));
+    render();
+    saveLocal();
+    toast('位置挪好了，点「重排」可以还原');
+  }
+
+  /* 拖到别的家族里 → 问一句：只挪位置，还是直接挂过去 */
+  var askState = null;
+  function askReparent(id, wx, wy, zone) {
+    var n = state.nodes[id];
+    if (!n) return;
+    var names = zone.root.members.map(function (m) { return state.nodes[m].call || '家人'; }).join('、');
+    askState = { id: id, wx: wx, wy: wy, zone: zone };
+    $('#askTitle').textContent = '把「' + (n.call || '这位') + '」挂到「' + names + '」家？';
+    $('#askText').textContent = '挂过去以后 TA 会重新排进那一家，称呼也按新关系自动改。只想挪个位置就点左边。';
+    $('#askModal').hidden = false;
+  }
+  function closeAsk() { $('#askModal').hidden = true; }
+  $('#askYes').addEventListener('click', function () {
+    var s = askState; askState = null; closeAsk();
+    if (s) reparentTo(s.id, s.zone);
+  });
+  $('#askNo').addEventListener('click', function () {
+    var s = askState; askState = null; closeAsk();
+    if (s) moveCard(s.id, s.wx, s.wy);
+  });
+  $('#askModal').addEventListener('click', function (e) {
+    if (e.target === this) { var s = askState; askState = null; closeAsk(); if (s) moveCard(s.id, s.wx, s.wy); }
+  });
+
+  function isAncestorOf(a, b) {
+    var seen = {}, cur = [b];
+    while (cur.length) {
+      var x = cur.pop();
+      if (!x || seen[x]) continue;
+      seen[x] = 1;
+      var n = state.nodes[x];
+      if (!n) continue;
+      if (n.father === a || n.mother === a) return true;
+      if (n.father) cur.push(n.father);
+      if (n.mother) cur.push(n.mother);
+    }
+    return false;
+  }
+
+  function reparentTo(id, zone) {
+    var n = state.nodes[id];
+    if (!n) return;
+    var mem = zone.root.members;
+    if (mem.some(function (m) { return m === id || isAncestorOf(id, m); })) {
+      toast('不能挂到自己的后代家里哦');
+      return;
+    }
+    var male = mem.filter(function (m) { return state.nodes[m] && state.nodes[m].gender === 'm'; })[0] || null;
+    var female = mem.filter(function (m) { return state.nodes[m] && state.nodes[m].gender === 'f'; })[0] || null;
+    n.father = male;
+    n.mother = female;
+    n.mx = null; n.my = null;
+    n.callAuto = true;
+    var mx = -1;
+    siblingIds(n).forEach(function (s) { if (s !== id) mx = Math.max(mx, ordOf(s)); });
+    n.ord = mx + 1;
+    refreshAutoCalls();
+    newIds = [id];
+    render();
+    saveLocal();
+    toast('已挂到「' + zone.label + '」家，现在叫「' + (state.nodes[id].call || '家人') + '」');
+  }
 
   stageEl.addEventListener('pointerdown', function (e) {
     if (e.target.closest('.person')) return;
@@ -1609,6 +2060,29 @@ body.dragging,body.dragging *{cursor:grabbing !important}
     applyView();
   }
   $('#btnFit').addEventListener('click', fitView);
+
+  /* 重排：把手动挪过的方块收回去 */
+  $('#btnRelayout').addEventListener('click', function () {
+    Object.keys(state.nodes).forEach(function (k) {
+      state.nodes[k].mx = null;
+      state.nodes[k].my = null;
+    });
+    render();
+    fitView();
+    saveLocal();
+    toast('已经按家族重新排好啦');
+  });
+
+  /* 全部展开 */
+  $('#btnExpand').addEventListener('click', function () {
+    var any = false;
+    Object.keys(state.nodes).forEach(function (k) {
+      if (state.nodes[k].collapsed) { state.nodes[k].collapsed = false; any = true; }
+    });
+    if (!any) { toast('现在就是全部展开的呀'); return; }
+    render();
+    saveLocal();
+  });
 
   /* 计算器清空、点击 */
   $('.calc-card').addEventListener('click', function (e) {
@@ -1719,6 +2193,7 @@ body.dragging,body.dragging *{cursor:grabbing !important}
       state = blankState();
     }
     if (!state.nodes[state.rootId]) state.rootId = Object.keys(state.nodes)[0];
+    refreshAutoCalls();
     render();
     fitView();
     window.addEventListener('resize', function () {
