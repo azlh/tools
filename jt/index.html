@@ -1,0 +1,1734 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>我的家族树 · 拖一拖就认识亲戚</title>
+<meta name="description" content="往上加父母，往下加子女，快速搭出自己的家族树；底部亲戚计算器拖两个方块，就知道彼此该怎么称呼。" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><text y='26' font-size='24'>🌳</text></svg>" />
+<link rel="preconnect" href="https://miaoda.feishu.cn" />
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=ZCOOL+KuaiLe&family=Baloo+2:wght@600;800&display=swap" />
+<style>
+/* ===================== 基础 ===================== */
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{
+  --ink:#4b3a2f;
+  --pink:#ff9fb6;  --pink-2:#ffeaf0;
+  --blue:#7fd0f6;  --blue-2:#e2f5ff;
+  --yellow:#ffd166;--yellow-2:#fff4d6;
+  --green:#96e29a; --green-2:#e7fae6;
+  --purple:#c3b0ff;--purple-2:#f0eaff;
+  --orange:#ffb27a;--orange-2:#fff0e0;
+  --mint:#8fe4d4;  --mint-2:#e3fbf7;
+  --ui:"PingFang SC","Microsoft YaHei","Hiragino Sans GB",system-ui,sans-serif;
+  --fun:'ZCOOL KuaiLe','PingFang SC',"Microsoft YaHei",sans-serif;
+  --num:'Baloo 2',"Trebuchet MS",var(--fun);
+}
+html,body{margin:0;padding:0}
+body{
+  font-family:var(--fun);
+  color:var(--ink);
+  min-height:100vh;
+  background:
+    radial-gradient(circle at 10% 4%, #fff3d6 0%, transparent 42%),
+    radial-gradient(circle at 92% 0%, #ffe2ee 0%, transparent 40%),
+    radial-gradient(circle at 50% 108%, #d9f2ff 0%, transparent 60%),
+    #fdf7ea;
+  padding-bottom:26px;
+}
+body::before{
+  content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background-image:radial-gradient(#ffd9e4 2px,transparent 2px),radial-gradient(#cfeaff 2px,transparent 2px);
+  background-size:48px 48px,48px 48px;
+  background-position:0 0,24px 24px;
+  opacity:.45;
+}
+.blob{position:fixed;border-radius:50%;filter:blur(46px);opacity:.5;z-index:0;pointer-events:none}
+.blob.b1{width:260px;height:260px;background:#ffe0a8;left:-80px;top:40%}
+.blob.b2{width:300px;height:300px;background:#ffd3e2;right:-120px;top:18%}
+.blob.b3{width:220px;height:220px;background:#c9ecff;left:38%;bottom:-90px}
+
+/* ===================== 顶栏 ===================== */
+.topbar{
+  position:sticky;top:0;z-index:20;
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  max-width:1520px;margin:0 auto;padding:12px 16px;
+  backdrop-filter:blur(8px);
+}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.logo{
+  width:54px;height:54px;flex:0 0 54px;display:grid;place-items:center;font-size:28px;
+  background:#fff;border:3px solid var(--ink);border-radius:18px;
+  box-shadow:0 5px 0 var(--ink);transform:rotate(-4deg);
+}
+.brand h1{margin:0;font-size:26px;letter-spacing:2px;line-height:1.1;white-space:nowrap}
+.brand p{margin:3px 0 0;font-family:var(--ui);font-size:12px;color:#8a7462;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tools{display:flex;gap:10px;flex:0 0 auto}
+.btn-tool{
+  font-family:var(--fun);font-size:15px;color:var(--ink);cursor:pointer;
+  padding:9px 16px;border:3px solid var(--ink);border-radius:999px;background:#fff;
+  box-shadow:0 4px 0 var(--ink);white-space:nowrap;
+  transition:transform .12s,box-shadow .12s,background .2s;
+}
+.btn-tool:hover{transform:translateY(-2px);box-shadow:0 6px 0 var(--ink)}
+.btn-tool:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+#btnSave{background:linear-gradient(180deg,#ffe9a8,#ffd166)}
+#btnImport{background:linear-gradient(180deg,#e8f8ff,#c9ecff)}
+
+/* ===================== 布局 ===================== */
+.layout{
+  position:relative;z-index:1;
+  max-width:1520px;margin:0 auto;padding:0 16px 18px;
+  display:flex;flex-direction:column;gap:16px;
+}
+.card{
+  background:#fff;border:3px solid var(--ink);border-radius:28px;
+  box-shadow:0 7px 0 var(--ink),0 16px 30px rgba(75,58,47,.10);
+}
+
+/* ===================== 画布 ===================== */
+.canvas-card{padding:12px 14px 14px}
+.canvas-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:2px 4px 10px;flex-wrap:wrap}
+.canvas-head h2{margin:0;font-size:20px;letter-spacing:1px;display:flex;align-items:baseline;gap:10px}
+.canvas-head h2 small{font-family:var(--ui);font-size:12px;font-weight:400;color:#a08f80;letter-spacing:0}
+.canvas-tools{display:flex;align-items:center;gap:6px}
+.canvas-tools button{
+  font-family:var(--fun);font-size:14px;color:var(--ink);cursor:pointer;
+  min-width:34px;height:32px;padding:0 10px;border:2.5px solid var(--ink);border-radius:12px;background:#fff;
+  box-shadow:0 3px 0 var(--ink);transition:transform .1s,box-shadow .1s;
+}
+.canvas-tools button:hover{transform:translateY(-2px);box-shadow:0 5px 0 var(--ink)}
+.canvas-tools button:active{transform:translateY(2px);box-shadow:0 0 0 var(--ink)}
+#zoomVal{font-family:var(--num);font-size:13px;color:#8a7462;min-width:46px;text-align:center}
+
+.stage{
+  position:relative;height:min(70vh,760px);min-height:440px;
+  border:3px solid var(--ink);border-radius:22px;overflow:hidden;
+  background-color:#fffdf6;
+  background-image:radial-gradient(#eadfc9 1.6px,transparent 1.6px);
+  background-size:22px 22px;
+  touch-action:none;cursor:grab;
+}
+.stage.panning{cursor:grabbing}
+.world{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
+.links{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
+.nodes{position:absolute;left:0;top:0}
+
+/* 空树时的示例按钮 */
+.canvas-tools .demo-btn{
+  font-family:var(--fun);font-size:13px;color:#2f8b74;cursor:pointer;
+  height:32px;padding:0 12px;border:2.5px solid #6fd3b9;border-radius:999px;
+  background:#effbf6;box-shadow:0 3px 0 #6fd3b9;
+}
+.canvas-tools .demo-btn:hover{transform:translateY(-2px);box-shadow:0 5px 0 #6fd3b9}
+.canvas-tools .demo-btn:active{transform:translateY(2px);box-shadow:0 0 0 #6fd3b9}
+
+/* ===================== 人物方块 ===================== */
+.person{
+  position:absolute;width:176px;height:138px;padding:9px 10px 9px;
+  background:#eaf7ff;border:3px solid var(--ink);border-radius:20px;
+  box-shadow:0 5px 0 var(--ink);
+  display:flex;flex-direction:column;gap:3px;
+  cursor:grab;user-select:none;touch-action:none;
+  transition:transform .14s cubic-bezier(.34,1.56,.64,1),box-shadow .14s;
+}
+.person:hover{transform:translateY(-3px) rotate(-1deg);box-shadow:0 8px 0 var(--ink);z-index:6}
+.person:active{cursor:grabbing}
+.person.f{background:#ffe9f0}
+.person.root{background:linear-gradient(180deg,#fff8e2,#ffedbf)}
+.person.dead{background:#e9e6e2;color:#6f665e;filter:grayscale(1)}
+.person.pop{animation:pop .34s cubic-bezier(.34,1.56,.64,1)}
+@keyframes pop{0%{transform:scale(.72);opacity:.45}100%{transform:scale(1);opacity:1}}
+@media (prefers-reduced-motion:reduce){.person.pop{animation:none}}
+
+/* 拖到兄弟姐妹上：插入位置提示 */
+.person.sib-over{border-style:dashed;border-color:#ff7fa8;box-shadow:0 5px 0 var(--ink),0 0 0 4px #ffd3e2}
+.person.sib-over::after{
+  content:"";position:absolute;top:-10px;bottom:-10px;width:7px;border-radius:999px;
+  background:#ff8fb1;box-shadow:0 0 0 2.5px #fff;
+}
+.person.sib-over.ins-left::after{left:-15px}
+.person.sib-over.ins-right::after{right:-15px}
+.person.shake{animation:shake .3s}
+@keyframes shake{0%,100%{transform:translateX(0)}30%{transform:translateX(-4px)}70%{transform:translateX(4px)}}
+
+.p-head{display:flex;align-items:center;gap:6px;min-width:0}
+.p-call{
+  font-size:19px;line-height:1.15;flex:1;min-width:0;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:1px;
+}
+.p-sex{
+  flex:0 0 auto;font-family:var(--ui);font-size:10px;font-weight:700;line-height:1;
+  padding:3px 5px;border:2px solid var(--ink);border-radius:7px;background:#fff;color:#4b3a2f;
+}
+.person.f .p-sex{background:#fff0f5}
+.p-name{font-family:var(--ui);font-size:13px;font-weight:600;color:#6b5445;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.p-meta{font-family:var(--ui);font-size:11px;color:#9a8878;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.p-actions{display:flex;gap:6px;margin-top:auto}
+.mini{
+  flex:1;font-family:var(--fun);font-size:12px;color:var(--ink);cursor:pointer;
+  padding:3px 0;border:2px solid var(--ink);border-radius:9px;background:#fff;box-shadow:0 2px 0 var(--ink);
+  transition:transform .1s,box-shadow .1s,background .18s;
+}
+.mini:hover{background:#fffbe8}
+.mini:active{transform:translateY(2px);box-shadow:0 0 0 var(--ink)}
+.p-cmp{
+  position:absolute;top:-11px;right:-11px;width:26px;height:26px;
+  font-family:var(--num);font-size:14px;line-height:1;color:var(--ink);cursor:pointer;
+  background:#fff;border:2.5px solid var(--ink);border-radius:50%;box-shadow:0 3px 0 var(--ink);
+  display:grid;place-items:center;
+}
+.p-cmp:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+.p-star{
+  position:absolute;top:-13px;left:-11px;font-size:18px;line-height:1;
+  filter:drop-shadow(0 2px 0 rgba(75,58,47,.25));
+}
+.person.dead .p-name,.person.dead .p-meta{color:#7e766e}
+
+/* 拖动幽灵 */
+
+.drag-chip{
+  position:fixed;z-index:9999;pointer-events:none;transform:translate(-50%,-50%) rotate(-3deg);
+  background:#fff;border:3px solid var(--ink);border-radius:14px;padding:6px 12px;
+  box-shadow:0 6px 0 var(--ink);font-family:var(--fun);display:flex;flex-direction:column;line-height:1.2;
+}
+.drag-chip b{font-size:15px}
+.drag-chip i{font-family:var(--ui);font-style:normal;font-size:11px;color:#8a7462}
+body.dragging,body.dragging *{cursor:grabbing !important}
+
+/* ===================== 计算器 ===================== */
+.calc-card{padding:14px}
+.calc-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:2px 4px 12px;flex-wrap:wrap}
+.calc-head h2{margin:0;font-size:20px;letter-spacing:1px}
+.calc-head span{font-family:var(--ui);font-size:12px;color:#a08f80}
+.calc-grid{display:grid;grid-template-columns:1fr 44px 1fr;gap:10px;align-items:stretch}
+.slot{
+  position:relative;min-height:104px;padding:14px 12px 12px;
+  border:3px dashed #ddcbb4;border-radius:20px;background:#fffdf7;
+  display:grid;place-items:center;transition:background .16s,border-color .16s,transform .16s;
+}
+.slot.over{border-color:var(--pink);background:var(--pink-2);transform:scale(1.015)}
+.slot-tag{
+  position:absolute;top:-13px;left:14px;font-family:var(--num);font-size:12px;font-weight:800;
+  background:var(--yellow);border:3px solid var(--ink);border-radius:999px;padding:0 10px;line-height:18px;
+  box-shadow:0 3px 0 var(--ink);
+}
+.slot-empty{font-family:var(--ui);font-size:12.5px;color:#b0a090;text-align:center;line-height:1.8}
+.slot-empty i{font-style:normal;font-size:11px;color:#c0b2a3}
+.slot-card{
+  position:relative;width:100%;max-width:240px;padding:8px 34px 8px 12px;
+  background:#eaf7ff;border:3px solid var(--ink);border-radius:16px;box-shadow:0 4px 0 var(--ink);
+  display:flex;flex-direction:column;gap:1px;line-height:1.3;
+}
+.slot-card.f{background:#ffe9f0}
+.slot-card.dead{background:#e9e6e2;filter:grayscale(1)}
+.slot-card b{font-size:17px;letter-spacing:1px}
+.slot-card span{font-family:var(--ui);font-size:12px;font-weight:600;color:#6b5445}
+.slot-card em{font-family:var(--ui);font-style:normal;font-size:11px;color:#9a8878}
+.slot-x{
+  position:absolute;right:6px;top:50%;transform:translateY(-50%);
+  width:24px;height:24px;font-size:12px;color:var(--ink);cursor:pointer;
+  background:#fff;border:2.5px solid var(--ink);border-radius:50%;box-shadow:0 2px 0 var(--ink);
+}
+.calc-mid{display:grid;place-items:center}
+.swap-icon{
+  width:38px;height:38px;display:grid;place-items:center;font-family:var(--num);font-size:18px;
+  background:#fff;border:3px solid var(--ink);border-radius:50%;box-shadow:0 4px 0 var(--ink);
+  transform:rotate(90deg);
+}
+.calc-result{
+  margin-top:12px;padding:12px;border:3px solid var(--ink);border-radius:22px;
+  background:var(--mint-2);display:flex;flex-direction:column;gap:8px;min-height:88px;justify-content:center;
+}
+.result-empty{font-family:var(--ui);font-size:12.5px;color:#6f8d84;text-align:center;line-height:1.9}
+.r-line{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.r-k{font-family:var(--ui);font-size:13px;color:#4d6d63}
+.r-term{
+  font-size:22px;letter-spacing:1px;color:#2b7a64;background:#fff;
+  border:3px solid var(--ink);border-radius:14px;padding:1px 12px;box-shadow:0 3px 0 var(--ink);
+}
+.r-note{font-family:var(--ui);font-size:11px;color:#8fa79f}
+.r-path{
+  margin-top:2px;padding-top:8px;border-top:2px dashed #a8dccf;
+  font-family:var(--ui);font-size:11.5px;color:#5d7f75;line-height:1.7;word-break:break-all;
+}
+.r-path b{font-family:var(--fun);font-size:12.5px;color:#2f8b74}
+
+.foot{position:relative;z-index:1;text-align:center;font-family:var(--ui);font-size:12px;color:#a39284}
+
+/* ===================== 弹窗 ===================== */
+.modal{
+  position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:16px;
+  background:rgba(75,58,47,.34);backdrop-filter:blur(4px);
+}
+.modal[hidden]{display:none}
+.sheet{
+  width:min(420px,100%);max-height:92vh;overflow:auto;
+  background:#fff;border:3px solid var(--ink);border-radius:26px;
+  box-shadow:0 8px 0 var(--ink),0 22px 40px rgba(75,58,47,.28);
+  padding:16px 16px 14px;animation:pop .26s cubic-bezier(.34,1.56,.64,1);
+}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.sheet-head h3{margin:0;font-size:20px;letter-spacing:1px}
+.sheet-head .x{
+  width:32px;height:32px;font-size:14px;color:var(--ink);cursor:pointer;
+  background:#fff;border:2.5px solid var(--ink);border-radius:12px;box-shadow:0 3px 0 var(--ink);
+}
+.field{margin-bottom:11px}
+.field > label{display:block;font-family:var(--ui);font-size:12px;font-weight:700;color:#8a7462;margin-bottom:4px}
+.field input[type=text],.field input[type=date]{
+  width:100%;font-family:var(--ui);font-size:14px;color:var(--ink);
+  padding:9px 11px;border:2.5px solid var(--ink);border-radius:13px;background:#fffdf7;outline:none;
+}
+.field input:focus{background:#fff;box-shadow:0 0 0 3px rgba(255,209,102,.6)}
+.seg{display:flex;gap:8px}
+.seg button{
+  flex:1;font-family:var(--fun);font-size:14px;color:var(--ink);cursor:pointer;
+  padding:8px 0;border:2.5px solid var(--ink);border-radius:13px;background:#fff;box-shadow:0 3px 0 var(--ink);
+  transition:background .16s,transform .1s,box-shadow .1s;
+}
+.seg button.on{background:var(--blue-2);box-shadow:0 3px 0 var(--ink),inset 0 0 0 3px rgba(255,255,255,.9)}
+.seg button[data-v="f"].on{background:var(--pink-2)}
+.seg button:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+.field.row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
+.field.row > label{margin:0;font-size:13px;color:#6b5445}
+.switch{position:relative;display:inline-block;width:58px;height:32px;flex:0 0 58px}
+.switch input{opacity:0;width:0;height:0}
+.switch span{
+  position:absolute;inset:0;cursor:pointer;border:2.5px solid var(--ink);border-radius:999px;
+  background:#e9e2d8;box-shadow:0 3px 0 var(--ink);transition:background .18s;
+}
+.switch span::after{
+  content:"";position:absolute;top:2px;left:2px;width:23px;height:23px;border-radius:50%;
+  background:#fff;border:2.5px solid var(--ink);transition:transform .18s;
+}
+.switch input:checked + span{background:var(--green)}
+.switch input:checked + span::after{transform:translateX(25px)}
+.hint-line{font-family:var(--ui);font-size:11px;color:#a08f80;line-height:1.6;margin:2px 0 10px}
+.sheet-foot{display:flex;gap:8px;margin-top:6px}
+.btn{
+  flex:1;font-family:var(--fun);font-size:15px;color:var(--ink);cursor:pointer;
+  padding:10px 0;border:3px solid var(--ink);border-radius:15px;background:#fff;box-shadow:0 4px 0 var(--ink);
+  transition:transform .1s,box-shadow .1s;
+}
+.btn:active{transform:translateY(3px);box-shadow:0 0 0 var(--ink)}
+.btn.primary{background:linear-gradient(180deg,#ffe9a8,#ffd166);flex:1.3}
+.btn.danger{background:#ffe6e6;color:#b4555a;flex:0 0 96px;font-size:14px}
+.btn.plain{background:#fffdf7}
+
+/* ===================== 提示条 ===================== */
+.toast{
+  position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);z-index:200;
+  font-family:var(--ui);font-size:13px;color:var(--ink);
+  background:#fff;border:3px solid var(--ink);border-radius:999px;padding:9px 20px;
+  box-shadow:0 5px 0 var(--ink);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;
+  max-width:88vw;text-align:center;
+}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+
+/* ===================== 响应式 ===================== */
+@media (max-width:900px){
+  .brand h1{font-size:21px}
+  .brand p{display:none}
+  .logo{width:46px;height:46px;flex-basis:46px;font-size:23px;border-radius:15px}
+  .btn-tool{font-size:14px;padding:8px 13px}
+  .stage{height:56vh;min-height:380px}
+  .calc-grid{grid-template-columns:1fr;gap:14px}
+  .calc-mid{display:none}
+}
+@media (max-width:560px){
+  .brand h1{font-size:18px;letter-spacing:1px}
+  .tools{gap:6px}
+  .btn-tool{font-size:12.5px;padding:7px 10px;border-width:2.5px}
+  .canvas-head h2{font-size:17px}
+}
+</style>
+</head>
+<body>
+<div class="blob b1" aria-hidden="true"></div>
+<div class="blob b2" aria-hidden="true"></div>
+<div class="blob b3" aria-hidden="true"></div>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="logo" aria-hidden="true">🌳</div>
+    <div>
+      <h1>我的家族树</h1>
+      <p>往上加父母，往下加子女，拖一拖就知道谁该叫谁什么</p>
+    </div>
+  </div>
+  <div class="tools">
+    <button class="btn-tool" id="btnSave" title="保存当前家族树数据">💾 保存</button>
+    <button class="btn-tool" id="btnImport" title="导入之前保存的数据">📥 导入</button>
+    <input type="file" id="fileInput" accept=".json,application/json" hidden />
+  </div>
+</header>
+
+<main class="layout">
+  <section class="card canvas-card">
+    <div class="canvas-head">
+      <h2>🌱 家族树 <small id="countTip">共 1 位家人</small></h2>
+      <div class="canvas-tools">
+        <button id="zoomOut" title="缩小">−</button>
+        <span id="zoomVal">100%</span>
+        <button id="zoomIn" title="放大">＋</button>
+        <button id="btnFit" title="回到正中">居中</button>
+        <button class="demo-btn" id="demoBtn" title="载入一份示例家族，看看效果">🌱 示例</button>
+      </div>
+    </div>
+    <div class="stage" id="stage">
+      <div class="world" id="world">
+        <svg class="links" id="links" xmlns="http://www.w3.org/2000/svg"></svg>
+        <div class="nodes" id="nodes"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card calc-card">
+    <div class="calc-head">
+      <h2>🧮 亲戚关系计算器</h2>
+      <span>把两个方块拖进 A、B（或点方块右上角的 ⇄）</span>
+    </div>
+    <div class="calc-grid">
+      <div class="slot" id="slotA" data-slot="A"></div>
+      <div class="calc-mid"><div class="swap-icon">⇄</div></div>
+      <div class="slot" id="slotB" data-slot="B"></div>
+    </div>
+    <div class="calc-result" id="calcResult"></div>
+  </section>
+</main>
+
+<footer class="foot">阿左 × 豆包 · 给每个家画一棵软软的树</footer>
+
+<!-- ===================== 编辑弹窗 ===================== -->
+<div class="modal" id="modal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="sheet-head">
+      <h3 id="modalTitle">编辑家人</h3>
+      <button class="x" id="modalClose" title="关闭">✕</button>
+    </div>
+    <div class="field">
+      <label for="fCall">称呼（你叫 TA 什么）</label>
+      <input type="text" id="fCall" placeholder="比如：爸爸、外婆、表姐" maxlength="12" />
+    </div>
+    <div class="field">
+      <label for="fName">姓名</label>
+      <input type="text" id="fName" placeholder="比如：李建国" maxlength="20" />
+    </div>
+    <div class="field">
+      <label>性别</label>
+      <div class="seg" id="fSex">
+        <button type="button" data-v="m">👦 男</button>
+        <button type="button" data-v="f">👧 女</button>
+      </div>
+    </div>
+    <div class="field">
+      <label for="fBirth">出生年月日</label>
+      <input type="date" id="fBirth" />
+    </div>
+    <div class="field row">
+      <label for="fAlive">是否还在世</label>
+      <label class="switch">
+        <input type="checkbox" id="fAlive" checked />
+        <span></span>
+      </label>
+    </div>
+    <p class="hint-line" id="callHint">💡 称呼已按「自己」的关系自动填好，也可以随时改成你习惯的叫法。</p>
+    <div class="sheet-foot">
+      <button class="btn danger" id="btnDelete">删除</button>
+      <button class="btn plain" id="btnCancel">取消</button>
+      <button class="btn primary" id="btnOk">确定</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* =========================================================
+     0. 小工具
+     ========================================================= */
+  var $ = function (s) { return document.querySelector(s); };
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function fmtBirth(s) {
+    if (!s) return '生日未填';
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+    if (!m) return s;
+    return m[1] + '.' + m[2] + '.' + m[3];
+  }
+  var toastTimer = null;
+  function toast(msg) {
+    var el = $('#toast');
+    el.textContent = msg;
+    el.classList.add('on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('on'); }, 2200);
+  }
+
+  /* =========================================================
+     1. 数据层
+     ========================================================= */
+  var LS_KEY = 'jt.family.v1';
+
+  function blankState() {
+    return {
+      rootId: 'root',
+      nodes: {
+        root: { id: 'root', call: '自己', name: '', gender: 'm', birth: '', alive: true, callAuto: true, father: null, mother: null, ord: 0 }
+      }
+    };
+  }
+
+  var state = null;
+  var calc = { A: null, B: null };
+  var view = { x: 0, y: 0, s: 1 };
+  var worldW = 800, worldH = 600;
+  var newIds = [];
+  var editingId = null;
+  var callEdited = false;
+  var curSex = 'm';
+  var deleteArmed = false;
+
+  function newId() {
+    return 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  }
+
+  function newNode(extra) {
+    var n = {
+      id: newId(), call: '', name: '', gender: 'm', birth: '',
+      alive: true, callAuto: true, father: null, mother: null, ord: 0
+    };
+    if (extra) for (var k in extra) n[k] = extra[k];
+    state.nodes[n.id] = n;
+    newIds.push(n.id);
+    return n;
+  }
+
+  function nodeCount() { return Object.keys(state.nodes).length; }
+
+  function serialize() {
+    return { app: 'family-tree', v: 1, savedAt: new Date().toISOString(), rootId: state.rootId, nodes: state.nodes, calc: calc };
+  }
+
+  function saveLocal() {
+    try { localStorage.setItem(LS_KEY, JSON.stringify(serialize())); } catch (e) { /* 隐私模式下忽略 */ }
+  }
+
+  function normalize(data) {
+    if (!data || typeof data !== 'object' || !data.nodes || typeof data.nodes !== 'object') {
+      throw new Error('数据格式不对');
+    }
+    var src = data.nodes, nodes = {}, ids = Object.keys(src);
+    if (!ids.length) throw new Error('没有找到家人数据');
+    ids.forEach(function (k) {
+      var s = src[k] || {};
+      nodes[k] = {
+        id: k,
+        call: typeof s.call === 'string' ? s.call : '',
+        name: typeof s.name === 'string' ? s.name : '',
+        gender: s.gender === 'f' ? 'f' : 'm',
+        birth: typeof s.birth === 'string' ? s.birth : '',
+        alive: s.alive !== false,
+        callAuto: s.callAuto !== false,
+        father: s.father && src[s.father] ? s.father : null,
+        mother: s.mother && src[s.mother] ? s.mother : null,
+        ord: typeof s.ord === 'number' && isFinite(s.ord) ? s.ord : 0
+      };
+    });
+    Object.keys(nodes).forEach(function (k) {
+      var n = nodes[k];
+      if (n.father === k) n.father = null;
+      if (n.mother === k) n.mother = null;
+    });
+    var rootId = data.rootId && nodes[data.rootId] ? data.rootId : ids[0];
+    return { rootId: rootId, nodes: nodes, calc: data.calc || {} };
+  }
+
+  function loadLocal() {
+    try {
+      var raw = localStorage.getItem(LS_KEY);
+      if (!raw) return null;
+      return normalize(JSON.parse(raw));
+    } catch (e) { return null; }
+  }
+
+  /* =========================================================
+     2. 关系图
+     ========================================================= */
+  /* 兄弟姐妹之间的先后（排行）：ord 越小越年长，没排过就看生日 */
+  function ordOf(id) {
+    var o = state.nodes[id] && state.nodes[id].ord;
+    return typeof o === 'number' && isFinite(o) ? o : 0;
+  }
+  function birthKey(id) {
+    var b = state.nodes[id] && state.nodes[id].birth;
+    return b || '9999-99-99';
+  }
+  function sortByOrder(ids) {
+    return ids.sort(function (a, b) {
+      var oa = ordOf(a), ob = ordOf(b);
+      if (oa !== ob) return oa - ob;
+      var x = birthKey(a), y = birthKey(b);
+      return x < y ? -1 : x > y ? 1 : 0;
+    });
+  }
+  /* 同父同母的兄弟姐妹（含自己），按显示顺序 */
+  function siblingIds(n) {
+    if (!n || (!n.father && !n.mother)) return [];
+    var out = [];
+    Object.keys(state.nodes).forEach(function (k) {
+      var o = state.nodes[k];
+      if (o.father === n.father && o.mother === n.mother) out.push(k);
+    });
+    return sortByOrder(out);
+  }
+  /* 把 id 挪到 targetId 前/后，并重编这一组（连同半同胞）的 ord */
+  function moveSibling(id, targetId, after) {
+    var n = state.nodes[id];
+    if (!n || !state.nodes[targetId] || id === targetId) return false;
+    var sibs = siblingIds(n);
+    if (sibs.indexOf(id) < 0 || sibs.indexOf(targetId) < 0) return false;
+    /* 用父、母两边子女的并集统一编号，保证两个方向看到的顺序一致 */
+    var union = [];
+    [n.father, n.mother].forEach(function (p) {
+      if (!p || !state.nodes[p]) return;
+      Object.keys(state.nodes).forEach(function (k) {
+        var o = state.nodes[k];
+        if ((o.father === p || o.mother === p) && union.indexOf(k) < 0) union.push(k);
+      });
+    });
+    union = sortByOrder(union);
+    var i = union.indexOf(id), j = union.indexOf(targetId);
+    if (i < 0 || j < 0) return false;
+    union.splice(i, 1);
+    j = union.indexOf(targetId);
+    union.splice(after ? j + 1 : j, 0, id);
+    union.forEach(function (k, idx) { state.nodes[k].ord = idx; });
+    return true;
+  }
+  /* 称呼会随排行变（哥哥→弟弟、大伯→二伯），所以重排后刷新自动称呼 */
+  function refreshAutoCalls() {
+    Object.keys(state.nodes).forEach(function (k) {
+      if (k === state.rootId) return;
+      if (state.nodes[k].callAuto) autoCall(k);
+    });
+  }
+
+  function buildGraph() {
+    var nodes = state.nodes, ids = Object.keys(nodes);
+    var kids = {}, spouses = {};
+    ids.forEach(function (id) { kids[id] = []; spouses[id] = []; });
+    ids.forEach(function (id) {
+      var n = nodes[id];
+      if (n.father && nodes[n.father] && kids[n.father].indexOf(id) < 0) kids[n.father].push(id);
+      if (n.mother && nodes[n.mother] && kids[n.mother].indexOf(id) < 0) kids[n.mother].push(id);
+    });
+    function bv(x) { return nodes[x].birth || '9999-99-99'; }
+    ids.forEach(function (id) {
+      kids[id].sort(function (a, b) {
+        var oa = ordOf(a), ob = ordOf(b);
+        if (oa !== ob) return oa - ob;   /* 手工排好的兄弟顺序优先 */
+        return bv(a) < bv(b) ? -1 : bv(a) > bv(b) ? 1 : 0;
+      });
+    });
+    ids.forEach(function (id) {
+      kids[id].forEach(function (cid) {
+        var c = nodes[cid];
+        var other = c.father === id ? c.mother : (c.mother === id ? c.father : null);
+        if (other && other !== id && nodes[other]) {
+          if (spouses[id].indexOf(other) < 0) spouses[id].push(other);
+          if (spouses[other].indexOf(id) < 0) spouses[other].push(id);
+        }
+      });
+    });
+    return { ids: ids, nodes: nodes, kids: kids, spouses: spouses };
+  }
+
+  /* 最短关系路径：U=父母 S=配偶 D=子女 */
+  function findPath(g, from, to) {
+    if (from === to) return [];
+    var prev = {};
+    prev[from] = null;
+    var q = [from], head = 0;
+    while (head < q.length) {
+      var cur = q[head++];
+      var n = g.nodes[cur];
+      var next = [];
+      if (n.father && g.nodes[n.father]) next.push([n.father, 'U']);
+      if (n.mother && g.nodes[n.mother]) next.push([n.mother, 'U']);
+      (g.spouses[cur] || []).forEach(function (s) { next.push([s, 'S']); });
+      (g.kids[cur] || []).forEach(function (k) { next.push([k, 'D']); });
+      for (var i = 0; i < next.length; i++) {
+        var nid = next[i][0], dir = next[i][1];
+        if (Object.prototype.hasOwnProperty.call(prev, nid)) continue;
+        prev[nid] = { p: cur, dir: dir };
+        if (nid === to) {
+          var path = [], c = to;
+          while (prev[c]) { var e = prev[c]; path.unshift({ id: c, dir: e.dir }); c = e.p; }
+          return path;
+        }
+        q.push(nid);
+      }
+    }
+    return null;
+  }
+
+  function birthTime(n) {
+    if (!n || !n.birth) return null;
+    var t = new Date(n.birth + 'T00:00:00').getTime();
+    return isNaN(t) ? null : t;
+  }
+  /* x 比 y 年长 (生得早)？不知道返回 null */
+  function cmpOlder(x, y) {
+    var a = birthTime(x), b = birthTime(y);
+    if (a === null || b === null) return null;
+    return a < b;
+  }
+  /* 兄弟姐妹里 x 排在 y 前面（= 更年长）？先看手工排的 order，再看生日 */
+  function sibBefore(x, y) {
+    var ox = x.ord, oy = y.ord;
+    if (typeof ox === 'number' && typeof oy === 'number' && ox !== oy) return ox < oy;
+    return cmpOlder(x, y);
+  }
+  var CN_NUM = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
+  function numCN(n) { return n >= 1 && n <= 10 ? CN_NUM[n] : ('第' + n); }
+  /* 在 list（兄弟名单）里的男丁排行，1 起；找不到返回 0 */
+  function maleRank(g, list, id) {
+    var r = 0;
+    for (var i = 0; i < (list || []).length; i++) {
+      var nd = g.nodes[list[i]];
+      if (!nd || nd.gender !== 'm') continue;
+      r++;
+      if (list[i] === id) return r;
+    }
+    return 0;
+  }
+
+  function ancestorTerm(a, male, outer) {
+    if (a === 1) return male ? '爸爸' : '妈妈';
+    if (a === 2) return outer ? (male ? '外公' : '外婆') : (male ? '爷爷' : '奶奶');
+    var map = {
+      3: ['曾祖父', '曾祖母'], 4: ['高祖父', '高祖母'], 5: ['天祖父', '天祖母'],
+      6: ['烈祖父', '烈祖母'], 7: ['太祖父', '太祖母'], 8: ['远祖父', '远祖母'], 9: ['鼻祖父', '鼻祖母']
+    };
+    var pair = map[a];
+    var base = pair ? pair[male ? 0 : 1] : ('第' + a + '代祖' + (male ? '父' : '母'));
+    return (outer ? '外' : '') + base;
+  }
+
+  function descendantTerm(b, male, outer) {
+    if (b === 1) return male ? '儿子' : '女儿';
+    var map = {
+      2: ['孙子', '孙女'], 3: ['曾孙', '曾孙女'], 4: ['玄孙', '玄孙女'],
+      5: ['来孙', '来孙女'], 6: ['晜孙', '晜孙女'], 7: ['仍孙', '仍孙女'], 8: ['云孙', '云孙女']
+    };
+    var pair = map[b];
+    var base = pair ? pair[male ? 0 : 1] : ('第' + b + '代孙' + (male ? '' : '女'));
+    if (outer) {
+      if (b === 2 && male) base = '孙';
+      return '外' + base;
+    }
+    return base;
+  }
+
+  /* 计算 from 称呼 to：返回 {term, note, chain, dirs} */
+  function termOf(g, fromId, toId) {
+    if (!g.nodes[fromId] || !g.nodes[toId]) return { term: '—', note: '', chain: [], dirs: [] };
+    if (fromId === toId) return { term: '自己', note: '', chain: ['自己'], dirs: [] };
+    var path = findPath(g, fromId, toId);
+    if (!path) return { term: '看不出关系', note: '这两位之间还没有连上的血脉或姻亲', chain: [], dirs: [] };
+
+    var dirs = path.map(function (p) { return p.dir; });
+    var ids = [fromId].concat(path.map(function (p) { return p.id; }));
+    var nodes = ids.map(function (id) { return g.nodes[id]; });
+    var me = nodes[0];
+    var target = nodes[nodes.length - 1];
+    var tMale = target.gender === 'm';
+    var meMale = me.gender === 'm';
+    var chain = nodes.map(function (n) { return n.id === state.rootId ? '自己' : (n.call || '（未命名）'); });
+
+    function out(term, note) { return { term: term, note: note || '', chain: chain, dirs: dirs }; }
+
+    /* ---------- 含配偶（姻亲）---------- */
+    if (dirs.indexOf('S') >= 0) {
+      var k = dirs.join('');
+      if (k === 'S') return out(tMale ? '老公' : '老婆');
+      if (k === 'SU') return out(meMale ? (tMale ? '岳父' : '岳母') : (tMale ? '公公' : '婆婆'));
+      if (k === 'US') return out(tMale ? '继父' : '继母', '这是爸爸妈妈另外的伴侣');
+      if (k === 'DS') return out(tMale ? '女婿' : '儿媳');
+      if (k === 'DSU') return out('亲家', '两家的孩子成了夫妻');
+      if (k === 'SD') return out('配偶的子女', '不是自己亲生的孩子');
+      if (k === 'SUD') {
+        var sp = nodes[1];
+        var odd = cmpOlder(target, sp);
+        if (meMale) {
+          if (tMale) return out(odd === false ? '小舅子' : '大舅子');
+          return out(odd === false ? '小姨子' : '大姨子');
+        }
+        if (tMale) return out(odd === false ? '小叔子' : '大伯子');
+        return out(odd === false ? '小姑子' : '大姑子');
+      }
+      return out('姻亲', '隔着婚姻的亲戚，可以看下面的关系路径');
+    }
+
+    /* ---------- 血亲 ---------- */
+    var a = 0;
+    while (a < dirs.length && dirs[a] === 'U') a++;
+    var rest = dirs.slice(a);
+    for (var i = 0; i < rest.length; i++) {
+      if (rest[i] !== 'D') return out('关系有点绕', '这棵树里的连线不太像正常的一家人');
+    }
+    var b = rest.length;
+
+    if (b === 0) {
+      var outer = false;
+      for (var j = 1; j < a; j++) if (nodes[j].gender === 'f') outer = true;
+      return out(ancestorTerm(a, tMale, outer));
+    }
+    if (a === 0) {
+      var outerD = b >= 2 && nodes[1].gender === 'f';
+      return out(descendantTerm(b, tMale, outerD));
+    }
+
+    if (a === 1 && b === 1) {
+      var older1 = sibBefore(target, me);
+      var noAge = '生日没填，长幼看不出';
+      if (tMale) return out(older1 === null ? '兄弟' : (older1 ? '哥哥' : '弟弟'), older1 === null ? noAge : '');
+      return out(older1 === null ? '姐妹' : (older1 ? '姐姐' : '妹妹'), older1 === null ? noAge : '');
+    }
+
+    if (a === 1 && b >= 2) {
+      var sib = nodes[2];   /* 先上到父母，再下到兄弟姐妹，再往下是 TA 的孩子 */
+      var sibMale = sib.gender === 'm';
+      if (b === 2) return out(sibMale ? (tMale ? '侄子' : '侄女') : (tMale ? '外甥' : '外甥女'));
+      if (b === 3) return out(sibMale ? (tMale ? '侄孙' : '侄孙女') : (tMale ? '外甥孙' : '外甥孙女'));
+      return out('第' + (b - 1) + '代' + (sibMale ? '侄' : '外甥') + (tMale ? '' : '女'));
+    }
+
+    if (a >= 2 && b === 1) {
+      var up1 = nodes[1];
+      var ref = nodes[a - 1];
+      var olderU = cmpOlder(target, ref);
+      var noteU = olderU === null ? '生日没填，长幼分不清' : '';
+      if (a === 2) {
+        if (up1.gender === 'm') {
+          /* 父亲的兄弟：按兄弟排行叫 大伯 / 二伯 / 三伯、二叔 / 三叔 */
+          var gk = (g.kids[nodes[2].id] || []);
+          var myRank = maleRank(g, gk, up1.id), hisRank = maleRank(g, gk, target.id);
+          if (tMale && myRank && hisRank && myRank !== hisRank) {
+            if (hisRank < myRank) return out(hisRank === 1 ? '大伯' : numCN(hisRank) + '伯');
+            return out(numCN(hisRank) + '叔');
+          }
+          if (tMale) return out(olderU === false ? '叔叔' : (olderU ? '大伯' : '叔叔'), noteU);
+          return out(olderU ? '姑妈' : '姑姑');
+        }
+        /* 母系舅舅、姨妈不排大小，直接叫最常用的称呼 */
+        if (tMale) return out('舅舅');
+        return out('姨妈');
+      }
+      if (a === 3) {
+        var gp = nodes[2];
+        if (up1.gender === 'm') {
+          if (gp.gender === 'm') {
+            if (tMale) return out(olderU === false ? '叔祖父' : '伯祖父');
+            return out('姑祖母');
+          }
+          return out(tMale ? '舅公' : '姨婆');
+        }
+        if (gp.gender === 'f') return out(tMale ? '舅公' : '姨婆');
+        if (tMale) return out(olderU === false ? '叔公' : '伯公');
+        return out('姑婆');
+      }
+      return out('族中长辈', '往上数得比较远了');
+    }
+
+    if (a === 2 && b === 2) {
+      var tang = nodes[1].gender === 'm' && nodes[3].gender === 'm';
+      var older2 = cmpOlder(target, me);
+      var pre = tang ? '堂' : '表';
+      var note2 = older2 === null ? '生日没填，长幼看不出' : '';
+      if (tMale) return out(older2 === null ? pre + '兄弟' : pre + (older2 ? '哥' : '弟'), note2);
+      return out(older2 === null ? pre + '姐妹' : pre + (older2 ? '姐' : '妹'), note2);
+    }
+
+    if (a === 2 && b === 3) {
+      var tang2 = nodes[1].gender === 'm' && nodes[3].gender === 'm';
+      return out((tang2 ? '堂' : '表') + (tMale ? '侄' : '侄女'));
+    }
+
+    if (a === b && a >= 3) {
+      var older3 = cmpOlder(target, me);
+      var pre3 = a === 3 ? '再从' : (a === 4 ? '三从' : '族');
+      if (tMale) return out(older3 === null ? pre3 + '兄弟' : pre3 + (older3 ? '哥' : '弟'));
+      return out(older3 === null ? pre3 + '姐妹' : pre3 + (older3 ? '姐' : '妹'));
+    }
+
+    var diff = a - b;
+    var side = nodes[1].gender === 'm' ? '父系' : '母系';
+    var label = diff > 0 ? '长辈' : (diff < 0 ? '晚辈' : '同辈');
+    return out('远房' + label, side + ' · 相差 ' + Math.abs(diff) + ' 辈');
+  }
+
+  /* 默认称呼：以「自己」为准 */
+  function autoCall(id) {
+    var n = state.nodes[id];
+    if (!n) return '';
+    if (id === state.rootId) { n.call = '自己'; n.callAuto = true; return '自己'; }
+    var t = termOf(buildGraph(), state.rootId, id);
+    if (!t.chain || t.chain.length < 2) return n.call;   /* 连不上的保持原样 */
+    n.call = t.term && t.term !== '—' ? t.term : '家人';
+    n.callAuto = true;
+    return n.call;
+  }
+
+  /* =========================================================
+     3. 布局
+     ========================================================= */
+  var CARD_W = 176, CARD_H = 138, GAP_X = 36, MATE_GAP = 16, ROW_GAP = 96, PAD = 72;
+
+  function computeLayout(g) {
+    var nodes = g.nodes;
+    var gen = {}, order = [];
+    var rootId = state.rootId;
+
+    if (rootId && nodes[rootId]) {
+      gen[rootId] = 0; order.push(rootId);
+      for (var i = 0; i < order.length; i++) {
+        var id = order[i], n = nodes[id], gg = gen[id];
+        var ups = [];
+        if (n.father && nodes[n.father]) ups.push([n.father, -1]);
+        if (n.mother && nodes[n.mother]) ups.push([n.mother, -1]);
+        (g.kids[id] || []).forEach(function (c) { ups.push([c, 1]); });
+        for (var j = 0; j < ups.length; j++) {
+          var x = ups[j][0], d = ups[j][1];
+          if (!(x in gen)) { gen[x] = gg + d; order.push(x); }
+        }
+      }
+    }
+    g.ids.forEach(function (id) {
+      if (!(id in gen)) { gen[id] = 0; order.push(id); }
+    });
+
+    var gens = [];
+    Object.keys(gen).forEach(function (k) {
+      var v = gen[k];
+      if (gens.indexOf(v) < 0) gens.push(v);
+    });
+    gens.sort(function (a, b) { return a - b; });
+
+    var byGen = {};
+    gens.forEach(function (v) { byGen[v] = []; });
+    order.forEach(function (id) { byGen[gen[id]].push(id); });
+
+    var unitOf = {};
+    var rows = {};
+    var unitIdx = {};   /* 每个人在上一行里的列号，用来让子女跟着父母排 */
+
+    function parentUnitIdx(id) {
+      var n = nodes[id];
+      if (n.father && unitIdx[n.father] != null) return unitIdx[n.father];
+      if (n.mother && unitIdx[n.mother] != null) return unitIdx[n.mother];
+      return 1e6;
+    }
+
+    gens.forEach(function (gg) {
+      /* 行内排序：先跟父母的列，再按兄弟姐妹排行，保证左邻右舍就是长幼顺序 */
+      var rowIds = byGen[gg].slice().sort(function (a, b) {
+        var ia = parentUnitIdx(a), ib = parentUnitIdx(b);
+        if (ia !== ib) return ia - ib;
+        var oa = ordOf(a), ob = ordOf(b);
+        if (oa !== ob) return oa - ob;
+        var x = birthKey(a), y = birthKey(b);
+        return x < y ? -1 : x > y ? 1 : 0;
+      });
+      var set = {}, used = {};
+      rowIds.forEach(function (id) { set[id] = 1; });
+      var units = [];
+      rowIds.forEach(function (id) {
+        if (used[id]) return;
+        used[id] = 1;
+        var partner = null;
+        var kidsOfId = g.kids[id] || [];
+        for (var i = 0; i < kidsOfId.length; i++) {
+          var c = nodes[kidsOfId[i]];
+          var other = c.father === id ? c.mother : (c.mother === id ? c.father : null);
+          if (other && other !== id && set[other] && !used[other]) { partner = other; break; }
+        }
+        var members = [id];
+        if (partner) { used[partner] = 1; members.push(partner); }
+        members.sort(function (x, y) { return (nodes[x].gender === 'm' ? 0 : 1) - (nodes[y].gender === 'm' ? 0 : 1); });
+        var u = { members: members, gen: gg, width: members.length * CARD_W + (members.length - 1) * MATE_GAP, x: 0, desired: 0, ord: 0 };
+        members.forEach(function (m) { unitOf[m] = u; });
+        units.push(u);
+      });
+      rows[gg] = units;
+      units.forEach(function (u, i) { u.members.forEach(function (m) { unitIdx[m] = i; }); });
+      var cursor = 0;
+      units.forEach(function (u, i) { u.x = cursor; u.ord = i; cursor += u.width + GAP_X; });
+      var total = cursor - GAP_X;
+      units.forEach(function (u) { u.x -= total / 2; });
+    });
+
+    /* 迭代让方块对准自己的家人 */
+    for (var it = 0; it < 18; it++) {
+      gens.forEach(function (gg) {
+        var row = rows[gg];
+        row.forEach(function (u, i) { u.ord = i; });
+        row.forEach(function (u) {
+          var sum = 0, cnt = 0;
+          u.members.forEach(function (m) {
+            var n = nodes[m];
+            [n.father, n.mother].forEach(function (p) {
+              if (!p || !nodes[p]) return;
+              var pu = unitOf[p];
+              if (pu && pu !== u) { sum += pu.x + pu.width / 2; cnt++; }
+            });
+            (g.kids[m] || []).forEach(function (c) {
+              var cu = unitOf[c];
+              if (cu && cu !== u) { sum += cu.x + cu.width / 2; cnt++; }
+            });
+          });
+          u.desired = cnt ? sum / cnt : u.x + u.width / 2;
+        });
+      });
+      gens.forEach(function (gg) {
+        var row = rows[gg].slice().sort(function (a, b) { return a.ord - b.ord; });
+        var cursor = -1e9;
+        row.forEach(function (u) {
+          u.x = Math.max(u.desired - u.width / 2, cursor + GAP_X);
+          cursor = u.x + u.width;
+        });
+        var sh = 0;
+        row.forEach(function (u) { sh += (u.desired - u.width / 2) - u.x; });
+        sh = sh / row.length;
+        row.forEach(function (u) { u.x += sh; });
+      });
+    }
+
+    var pos = {}, minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    gens.forEach(function (gg) {
+      var y = gg * (CARD_H + ROW_GAP);
+      rows[gg].forEach(function (u) {
+        u.members.forEach(function (m, i) {
+          var x = u.x + i * (CARD_W + MATE_GAP);
+          pos[m] = { x: x, y: y };
+          if (x < minX) minX = x;
+          if (x + CARD_W > maxX) maxX = x + CARD_W;
+          if (y < minY) minY = y;
+          if (y + CARD_H > maxY) maxY = y + CARD_H;
+        });
+      });
+    });
+    if (!isFinite(minX)) { minX = 0; maxX = CARD_W; minY = 0; maxY = CARD_H; }
+
+    var dx = PAD - minX, dy = PAD - minY;
+    Object.keys(pos).forEach(function (id) { pos[id].x += dx; pos[id].y += dy; });
+
+    var links = [];
+    g.ids.forEach(function (id) {
+      var n = nodes[id];
+      if (!pos[id]) return;
+      var pars = [n.father, n.mother].filter(function (p) { return p && pos[p]; });
+      if (!pars.length) return;
+      var cp = pos[id];
+      var cx = cp.x + CARD_W / 2;
+      if (pars.length === 2) {
+        var u1 = unitOf[pars[0]], u2 = unitOf[pars[1]];
+        if (u1 && u1 === u2) {
+          var p1 = pos[pars[0]], p2 = pos[pars[1]];
+          var left = Math.min(p1.x, p2.x), right = Math.max(p1.x, p2.x) + CARD_W;
+          links.push({ x1: (left + right) / 2, y1: p1.y + CARD_H, x2: cx, y2: cp.y, mid: true });
+          return;
+        }
+      }
+      pars.forEach(function (p) {
+        links.push({ x1: pos[p].x + CARD_W / 2, y1: pos[p].y + CARD_H, x2: cx, y2: cp.y, mid: false });
+      });
+    });
+
+    return {
+      pos: pos,
+      links: links,
+      w: (maxX - minX) + PAD * 2,
+      h: (maxY - minY) + PAD * 2
+    };
+  }
+
+  function elbow(x1, y1, x2, y2) {
+    var dy = y2 - y1;
+    if (Math.abs(x2 - x1) < 1) return 'M' + x1 + ',' + y1 + ' L' + x2 + ',' + y2;
+    var midY = y1 + dy * 0.55;
+    var r = Math.min(16, Math.min(Math.abs(dy) / 3, Math.abs(x2 - x1) / 2));
+    var dir = x2 > x1 ? 1 : -1;
+    return 'M' + x1 + ',' + y1 +
+      ' L' + x1 + ',' + (midY - r) +
+      ' Q' + x1 + ',' + midY + ' ' + (x1 + dir * r) + ',' + midY +
+      ' L' + (x2 - dir * r) + ',' + midY +
+      ' Q' + x2 + ',' + midY + ' ' + x2 + ',' + (midY + r) +
+      ' L' + x2 + ',' + y2;
+  }
+
+  /* =========================================================
+     4. 渲染
+     ========================================================= */
+  var stageEl = $('#stage');
+  var worldEl = $('#world');
+  var linksEl = $('#links');
+  var nodesEl = $('#nodes');
+
+  function render() {
+    var g = buildGraph();
+    var L = computeLayout(g);
+    worldW = L.w; worldH = L.h;
+    worldEl.style.width = worldW + 'px';
+    worldEl.style.height = worldH + 'px';
+    linksEl.setAttribute('width', worldW);
+    linksEl.setAttribute('height', worldH);
+    linksEl.setAttribute('viewBox', '0 0 ' + worldW + ' ' + worldH);
+
+    var svg = '';
+    L.links.forEach(function (l) {
+      svg += '<path d="' + elbow(l.x1, l.y1, l.x2, l.y2) + '" fill="none" stroke="#4b3a2f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity=".8"/>';
+    });
+    L.links.forEach(function (l) {
+      svg += '<circle cx="' + l.x2 + '" cy="' + l.y2 + '" r="4.5" fill="#fff" stroke="#4b3a2f" stroke-width="3"/>';
+    });
+    linksEl.innerHTML = svg;
+
+    var html = '';
+    g.ids.forEach(function (id) {
+      var n = g.nodes[id], p = L.pos[id];
+      if (!p) return;
+      var cls = ['person', n.gender === 'f' ? 'f' : 'm'];
+      if (!n.alive) cls.push('dead');
+      if (id === state.rootId) cls.push('root');
+      if (newIds.indexOf(id) >= 0) cls.push('pop');
+      var hasF = !!n.father, hasM = !!n.mother;
+      var canAddParent = !(hasF && hasM);
+      var sex = n.gender === 'f' ? '♀ 女' : '♂ 男';
+      var meta = fmtBirth(n.birth) + (n.alive ? '' : ' · 🕯 已故');
+      var sibs = siblingIds(n);
+      var tip = sibs.length > 1 ? '拖到兄弟姐妹上可以调整排行' : '';
+      html += '<div class="' + cls.join(' ') + '" data-id="' + id + '" title="' + tip + '" style="left:' + p.x + 'px;top:' + p.y + 'px">' +
+        (id === state.rootId ? '<span class="p-star" title="这棵树的起点">⭐</span>' : '') +
+        '<button class="p-cmp" data-act="cmp" title="放进亲戚计算器">⇄</button>' +
+        '<div class="p-head"><span class="p-call" title="' + esc(n.call) + '">' + esc(n.call || '未命名') + '</span><span class="p-sex">' + sex + '</span></div>' +
+        '<div class="p-name" title="' + esc(n.name) + '">' + esc(n.name || '点一下填姓名') + '</div>' +
+        '<div class="p-meta">' + esc(meta) + '</div>' +
+        '<div class="p-actions">' +
+          (canAddParent ? '<button class="mini" data-act="addparent">＋父母</button>' : '') +
+          '<button class="mini" data-act="addchild">＋子女</button>' +
+        '</div>' +
+      '</div>';
+    });
+    nodesEl.innerHTML = html;
+    newIds = [];
+
+    $('#countTip').textContent = '共 ' + g.ids.length + ' 位家人';
+    $('#demoBtn').style.display = g.ids.length <= 1 ? '' : 'none';
+
+    applyView();
+    renderCalc();
+  }
+
+  function applyView() {
+    worldEl.style.transform = 'translate(' + view.x + 'px,' + view.y + 'px) scale(' + view.s + ')';
+    $('#zoomVal').textContent = Math.round(view.s * 100) + '%';
+  }
+
+  function fitView() {
+    var r = stageEl.getBoundingClientRect();
+    if (!r.width || !r.height || r.width < 240 || r.height < 200) return;
+    var s = Math.min((r.width - 48) / worldW, (r.height - 48) / worldH, 1.05);
+    s = Math.max(s, 0.3);
+    view.s = s;
+    view.x = (r.width - worldW * s) / 2;
+    view.y = (r.height - worldH * s) / 2;
+    applyView();
+  }
+
+  function ensureVisible(id) {
+    var r = stageEl.getBoundingClientRect();
+    var el = nodesEl.querySelector('[data-id="' + id + '"]');
+    if (!el) return;
+    var x = parseFloat(el.style.left) * view.s + view.x;
+    var y = parseFloat(el.style.top) * view.s + view.y;
+    var w = CARD_W * view.s, h = CARD_H * view.s;
+    if (x < 10 || y < 10 || x + w > r.width - 10 || y + h > r.height - 10) fitView();
+  }
+
+  /* =========================================================
+     5. 亲戚计算器
+     ========================================================= */
+  function labelOf(n) {
+    if (!n) return '—';
+    return (n.call || '未命名') + (n.name ? ' · ' + n.name : '');
+  }
+
+  function slotHTML(slot) {
+    var id = calc[slot], n = id ? state.nodes[id] : null;
+    var tag = '<span class="slot-tag">' + slot + '</span>';
+    if (!n) {
+      return tag + '<div class="slot-empty">把方块拖到这里<br><i>或点方块右上角的 ⇄</i></div>';
+    }
+    var cls = 'slot-card ' + (n.gender === 'f' ? 'f' : '') + (n.alive ? '' : ' dead');
+    return tag + '<div class="' + cls + '">' +
+      '<b>' + esc(n.call || '未命名') + '</b>' +
+      '<span>' + esc(n.name || '没填姓名') + '</span>' +
+      '<em>' + esc(fmtBirth(n.birth)) + (n.alive ? '' : ' · 已故') + '</em>' +
+      '<button class="slot-x" data-clear="' + slot + '" title="移出">✕</button>' +
+    '</div>';
+  }
+
+  function renderCalc() {
+    $('#slotA').innerHTML = slotHTML('A');
+    $('#slotB').innerHTML = slotHTML('B');
+    var box = $('#calcResult');
+    var a = calc.A && state.nodes[calc.A] ? calc.A : null;
+    var b = calc.B && state.nodes[calc.B] ? calc.B : null;
+    if (!a || !b) {
+      box.innerHTML = '<div class="result-empty">把两位家人分别拖进 A 和 B，<br>马上告诉你俩该怎么称呼对方 🐣</div>';
+      return;
+    }
+    var g = buildGraph();
+    var ab = termOf(g, a, b);
+    var ba = termOf(g, b, a);
+    var na = state.nodes[a], nb = state.nodes[b];
+    var html = '';
+    html += '<div class="r-line"><span class="r-k">A（' + esc(na.call || '未命名') + '）叫 B（' + esc(nb.call || '未命名') + '）</span><span class="r-term">' + esc(ab.term) + '</span></div>';
+    if (ab.note) html += '<div class="r-note">· ' + esc(ab.note) + '</div>';
+    html += '<div class="r-line"><span class="r-k">B（' + esc(nb.call || '未命名') + '）叫 A（' + esc(na.call || '未命名') + '）</span><span class="r-term">' + esc(ba.term) + '</span></div>';
+    if (ba.note) html += '<div class="r-note">· ' + esc(ba.note) + '</div>';
+    if (ab.chain && ab.chain.length > 1) {
+      html += '<div class="r-path"><b>关系路径</b>：' + ab.chain.map(function (t) { return esc(t); }).join(' → ') + '</div>';
+    }
+    box.innerHTML = html;
+  }
+
+  function putCalc(id) {
+    if (!state.nodes[id]) return;
+    if (calc.A === id || calc.B === id) { toast('这位已经在格子里啦'); return; }
+    if (!calc.A) { calc.A = id; toast('已放进 A 格'); }
+    else if (!calc.B) { calc.B = id; toast('已放进 B 格'); }
+    else { toast('两个格子都满了，先点 ✕ 清空一个吧'); return; }
+    renderCalc();
+    var card = document.querySelector('.calc-card');
+    var r = card.getBoundingClientRect();
+    if (r.top > window.innerHeight - 80) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    saveLocal();
+  }
+
+  /* =========================================================
+     6. 增删改
+     ========================================================= */
+  function addParent(id) {
+    var n = state.nodes[id];
+    if (!n) return;
+    var slotKey = !n.father ? 'father' : (!n.mother ? 'mother' : null);
+    if (!slotKey) { toast('这位的爸爸妈妈都已经在树上啦'); return; }
+    var isFather = slotKey === 'father';
+    var p = newNode({ gender: isFather ? 'm' : 'f' });
+    n[slotKey] = p.id;
+
+    /* 同一个爸妈的兄弟姐妹，也一起补上这位双亲 */
+    var existing = isFather ? n.mother : n.father;
+    if (existing && state.nodes[existing]) {
+      var g = buildGraph();
+      (g.kids[existing] || []).forEach(function (sibId) {
+        if (sibId === id) return;
+        var s = state.nodes[sibId];
+        if (!s) return;
+        if (s[slotKey]) return;
+        var otherKey = isFather ? 'mother' : 'father';
+        if (s[otherKey] !== existing) return;
+        s[slotKey] = p.id;
+      });
+    }
+
+    autoCall(p.id);
+    render();
+    saveLocal();
+    openEditor(p.id, true);
+    ensureVisible(p.id);
+  }
+
+  function addChild(id) {
+    var n = state.nodes[id];
+    if (!n) return;
+    var g = buildGraph();
+    var asFather = (g.kids[id] || []).some(function (cid) { return state.nodes[cid].father === id; });
+    if (!(g.kids[id] || []).length) asFather = n.gender === 'm';
+
+    var c = newNode({ gender: 'm' });
+    c[asFather ? 'father' : 'mother'] = id;
+
+    /* 有伴侣的话，孩子默认是两个人的 */
+    var partner = null;
+    (g.kids[id] || []).forEach(function (cid) {
+      var sib = state.nodes[cid];
+      var other = asFather ? sib.mother : sib.father;
+      if (other && state.nodes[other] && !partner) partner = other;
+    });
+    if (partner) c[asFather ? 'mother' : 'father'] = partner;
+
+    /* 新孩子排在现有兄弟姐妹最后，想调先后直接拖方块 */
+    var sameGroup = Object.keys(state.nodes).filter(function (k) {
+      var o = state.nodes[k];
+      return o.id !== c.id && o.father === c.father && o.mother === c.mother;
+    });
+    var maxOrd = -1;
+    sameGroup.forEach(function (k) { maxOrd = Math.max(maxOrd, ordOf(k)); });
+    c.ord = maxOrd + 1;
+
+    autoCall(c.id);
+    render();
+    saveLocal();
+    openEditor(c.id, true);
+    ensureVisible(c.id);
+  }
+
+  function deleteNode(id) {
+    if (id === state.rootId) { toast('「自己」是这棵树的起点，不能删哦'); return; }
+    var g = buildGraph();
+    var kids = (g.kids[id] || []).length;
+    Object.keys(state.nodes).forEach(function (k) {
+      var n = state.nodes[k];
+      if (n.father === id) n.father = null;
+      if (n.mother === id) n.mother = null;
+    });
+    delete state.nodes[id];
+    if (calc.A === id) calc.A = null;
+    if (calc.B === id) calc.B = null;
+    closeModal();
+    render();
+    saveLocal();
+    toast(kids ? '已删除，TA 的子女变成了独立的小树' : '已删除');
+  }
+
+  /* =========================================================
+     7. 编辑弹窗
+     ========================================================= */
+  var modal = $('#modal');
+  var fCall = $('#fCall'), fName = $('#fName'), fBirth = $('#fBirth'), fAlive = $('#fAlive');
+  var editBackup = null;
+  var editingIsNew = false;
+
+  function setSex(gender) {
+    curSex = gender;
+    Array.prototype.forEach.call($('#fSex').children, function (b) {
+      b.classList.toggle('on', b.dataset.v === gender);
+    });
+  }
+
+  function openEditor(id, isNew) {
+    var n = state.nodes[id];
+    if (!n) return;
+    editingId = id;
+    editingIsNew = !!isNew;
+    editBackup = { call: n.call, name: n.name, gender: n.gender, birth: n.birth, alive: n.alive, callAuto: n.callAuto };
+    deleteArmed = false;
+    $('#btnDelete').textContent = '删除';
+    $('#btnDelete').style.display = id === state.rootId ? 'none' : '';
+    $('#modalTitle').textContent = (isNew ? '新增：' : '编辑：') + (n.call || '家人');
+    fCall.value = n.call || '';
+    fName.value = n.name || '';
+    fBirth.value = n.birth || '';
+    fAlive.checked = n.alive !== false;
+    setSex(n.gender);
+    callEdited = n.callAuto === false;
+    $('#callHint').textContent = callEdited
+      ? '💡 你改过称呼了，之后不会被自动覆盖。'
+      : '💡 称呼已按「自己」的关系自动填好，也可以改成你习惯的叫法。';
+    modal.hidden = false;
+    document.body.style.overflow = 'hidden';
+    setTimeout(function () { fName.focus(); }, 80);
+  }
+
+  function closeModal() {
+    modal.hidden = true;
+    editingId = null;
+    editingIsNew = false;
+    editBackup = null;
+    document.body.style.overflow = '';
+  }
+
+  /* 取消：恢复编辑前的状态；新建的方块直接丢掉 */
+  function cancelEditor() {
+    if (editingId && state.nodes[editingId]) {
+      var id = editingId;
+      var n = state.nodes[id];
+      if (editingIsNew) {
+        Object.keys(state.nodes).forEach(function (k) {
+          var x = state.nodes[k];
+          if (x.father === id) x.father = null;
+          if (x.mother === id) x.mother = null;
+        });
+        delete state.nodes[id];
+        if (calc.A === id) calc.A = null;
+        if (calc.B === id) calc.B = null;
+      } else if (editBackup) {
+        n.call = editBackup.call; n.name = editBackup.name; n.gender = editBackup.gender;
+        n.birth = editBackup.birth; n.alive = editBackup.alive; n.callAuto = editBackup.callAuto;
+      }
+    }
+    closeModal();
+    render();
+    saveLocal();
+  }
+
+  function refreshAutoCall() {
+    if (callEdited || !editingId) return;
+    var n = state.nodes[editingId];
+    if (!n) return;
+    n.gender = curSex;
+    var t = termOf(buildGraph(), state.rootId, editingId);
+    fCall.value = editingId === state.rootId ? '自己' : (t.term || '家人');
+  }
+
+  function commitEditor() {
+    if (!editingId) return;
+    var n = state.nodes[editingId];
+    if (!n) { closeModal(); return; }
+    n.call = fCall.value.trim() || '家人';
+    n.name = fName.value.trim();
+    n.gender = curSex;
+    n.birth = fBirth.value || '';
+    n.alive = fAlive.checked;
+    n.callAuto = !callEdited;
+    closeModal();
+    render();
+    saveLocal();
+  }
+
+  $('#fSex').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-v]');
+    if (!b) return;
+    setSex(b.dataset.v);
+    if (!callEdited) refreshAutoCall();
+  });
+
+  fCall.addEventListener('input', function () {
+    if (!editingId) return;
+    callEdited = !editBackup || fCall.value.trim() !== editBackup.call;
+    $('#callHint').textContent = callEdited
+      ? '💡 你改过称呼了，之后不会被自动覆盖。'
+      : '💡 称呼已按「自己」的关系自动填好，也可以改成你习惯的叫法。';
+  });
+
+  fName.addEventListener('keydown', function (e) { if (e.key === 'Enter') commitEditor(); });
+  $('#btnOk').addEventListener('click', commitEditor);
+  $('#btnCancel').addEventListener('click', cancelEditor);
+  $('#modalClose').addEventListener('click', cancelEditor);
+  modal.addEventListener('click', function (e) { if (e.target === modal) cancelEditor(); });
+
+  $('#btnDelete').addEventListener('click', function () {
+    if (!editingId) return;
+    if (!deleteArmed) {
+      deleteArmed = true;
+      this.textContent = '再点一次确认';
+      setTimeout(function () { deleteArmed = false; $('#btnDelete').textContent = '删除'; }, 3000);
+      return;
+    }
+    deleteNode(editingId);
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !modal.hidden) cancelEditor();
+  });
+
+  /* =========================================================
+     8. 画布交互
+     ========================================================= */
+  var suppressClick = false;
+  var dragState = null;
+  var panState = null;
+
+  nodesEl.addEventListener('click', function (e) {
+    var card = e.target.closest('.person');
+    if (!card) return;
+    if (suppressClick) { suppressClick = false; return; }
+    var id = card.dataset.id;
+    var btn = e.target.closest('[data-act]');
+    if (btn) {
+      var act = btn.dataset.act;
+      if (act === 'addparent') addParent(id);
+      else if (act === 'addchild') addChild(id);
+      else if (act === 'cmp') putCalc(id);
+      return;
+    }
+    openEditor(id, false);
+  });
+
+  nodesEl.addEventListener('pointerdown', function (e) {
+    var card = e.target.closest('.person');
+    if (!card) return;
+    if (e.target.closest('[data-act]')) return;
+    dragState = { id: card.dataset.id, sx: e.clientX, sy: e.clientY, active: false, ghost: null, sib: null };
+  });
+
+  window.addEventListener('pointermove', function (e) {
+    if (dragState) {
+      var dx = e.clientX - dragState.sx, dy = e.clientY - dragState.sy;
+      if (!dragState.active && Math.sqrt(dx * dx + dy * dy) > 8) {
+        dragState.active = true;
+        var n = state.nodes[dragState.id];
+        var g = document.createElement('div');
+        g.className = 'drag-chip';
+        g.innerHTML = '<b>' + esc(n.call || '未命名') + '</b><i>' + esc(n.name || '') + '</i>';
+        document.body.appendChild(g);
+        dragState.ghost = g;
+        document.body.classList.add('dragging');
+      }
+      if (dragState.active) {
+        dragState.ghost.style.left = e.clientX + 'px';
+        dragState.ghost.style.top = e.clientY + 'px';
+        hoverSlot(e.clientX, e.clientY);
+        hoverSibling(e.clientX, e.clientY);
+        if (e.cancelable) e.preventDefault();
+      }
+      return;
+    }
+    if (panState) {
+      view.x = panState.vx + (e.clientX - panState.sx);
+      view.y = panState.vy + (e.clientY - panState.sy);
+      applyView();
+    }
+  }, { passive: false });
+
+  function slotAt(x, y) {
+    var el = document.elementFromPoint(x, y);
+    return el ? el.closest('.slot') : null;
+  }
+  function hoverSlot(x, y) {
+    var s = slotAt(x, y);
+    ['#slotA', '#slotB'].forEach(function (sel) {
+      var el = $(sel);
+      el.classList.toggle('over', !!s && el === s);
+    });
+  }
+
+  /* 拖到「同父同母的兄弟姐妹」方块上 → 调整排行 */
+  var sibHoverEl = null;
+  function sibDropAt(x, y, dragId) {
+    var el = document.elementFromPoint(x, y);
+    var card = el && el.closest ? el.closest('.person') : null;
+    if (!card) return null;
+    var tid = card.dataset.id;
+    if (tid === dragId) return null;
+    var a = state.nodes[dragId], b = state.nodes[tid];
+    if (!a || !b) return null;
+    if (!a.father && !a.mother) return null;
+    if (a.father !== b.father || a.mother !== b.mother) return null;
+    var r = card.getBoundingClientRect();
+    return { id: tid, after: x > r.left + r.width / 2, el: card };
+  }
+  function clearSibHover() {
+    if (!sibHoverEl) return;
+    sibHoverEl.classList.remove('sib-over', 'ins-left', 'ins-right');
+    sibHoverEl = null;
+  }
+  function hoverSibling(x, y) {
+    var hit = sibDropAt(x, y, dragState.id);
+    if (sibHoverEl && (!hit || hit.el !== sibHoverEl)) clearSibHover();
+    if (hit) {
+      sibHoverEl = hit.el;
+      hit.el.classList.add('sib-over');
+      hit.el.classList.toggle('ins-left', !hit.after);
+      hit.el.classList.toggle('ins-right', hit.after);
+    }
+    dragState.sib = hit ? { id: hit.id, after: hit.after } : null;
+  }
+
+  window.addEventListener('pointerup', function (e) {
+    if (dragState && dragState.active) {
+      var slot = slotAt(e.clientX, e.clientY);
+      var sib = dragState.sib;
+      if (dragState.ghost) dragState.ghost.remove();
+      document.body.classList.remove('dragging');
+      ['#slotA', '#slotB'].forEach(function (sel) { $(sel).classList.remove('over'); });
+      clearSibHover();
+
+      if (sib && moveSibling(dragState.id, sib.id, sib.after)) {
+        refreshAutoCalls();
+        newIds = [dragState.id];
+        render();
+        saveLocal();
+        toast('排行已调整');
+      } else if (slot) {
+        var key = slot.dataset.slot;
+        calc[key] = dragState.id;
+        renderCalc();
+        saveLocal();
+        toast('已放进 ' + key + ' 格');
+        var card = document.querySelector('.calc-card');
+        var r = card.getBoundingClientRect();
+        if (r.top > window.innerHeight - 80) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      suppressClick = true;
+      setTimeout(function () { suppressClick = false; }, 60);
+    }
+    dragState = null;
+    if (panState) { panState = null; stageEl.classList.remove('panning'); }
+  });
+
+  stageEl.addEventListener('pointerdown', function (e) {
+    if (e.target.closest('.person')) return;
+    panState = { sx: e.clientX, sy: e.clientY, vx: view.x, vy: view.y };
+    stageEl.classList.add('panning');
+  });
+
+  stageEl.addEventListener('wheel', function (e) {
+    e.preventDefault();
+    var r = stageEl.getBoundingClientRect();
+    var px = e.clientX - r.left, py = e.clientY - r.top;
+    var k = e.deltaY < 0 ? 1.12 : 1 / 1.12;
+    var ns = Math.min(2.4, Math.max(0.28, view.s * k));
+    if (ns === view.s) return;
+    view.x = px - (px - view.x) * (ns / view.s);
+    view.y = py - (py - view.y) * (ns / view.s);
+    view.s = ns;
+    applyView();
+  }, { passive: false });
+
+  $('#zoomIn').addEventListener('click', function () { zoomBy(1.15); });
+  $('#zoomOut').addEventListener('click', function () { zoomBy(1 / 1.15); });
+  function zoomBy(k) {
+    var r = stageEl.getBoundingClientRect();
+    var px = r.width / 2, py = r.height / 2;
+    var ns = Math.min(2.4, Math.max(0.28, view.s * k));
+    view.x = px - (px - view.x) * (ns / view.s);
+    view.y = py - (py - view.y) * (ns / view.s);
+    view.s = ns;
+    applyView();
+  }
+  $('#btnFit').addEventListener('click', fitView);
+
+  /* 计算器清空、点击 */
+  $('.calc-card').addEventListener('click', function (e) {
+    var x = e.target.closest('[data-clear]');
+    if (x) {
+      calc[x.dataset.clear] = null;
+      renderCalc();
+      saveLocal();
+    }
+  });
+
+  /* =========================================================
+     9. 保存 / 导入
+     ========================================================= */
+  function todayStr() {
+    var d = new Date();
+    function p(x) { return x < 10 ? '0' + x : '' + x; }
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  }
+
+  $('#btnSave').addEventListener('click', function () {
+    saveLocal();
+    try {
+      var blob = new Blob([JSON.stringify(serialize(), null, 2)], { type: 'application/json' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = '家族树-' + todayStr() + '.json';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+      toast('已保存成文件，浏览器里也留了一份备份');
+    } catch (err) {
+      toast('保存失败：' + err.message);
+    }
+  });
+
+  $('#btnImport').addEventListener('click', function () { $('#fileInput').click(); });
+
+  $('#fileInput').addEventListener('change', function () {
+    var f = this.files && this.files[0];
+    if (!f) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        var data = normalize(JSON.parse(String(reader.result)));
+        state = { rootId: data.rootId, nodes: data.nodes };
+        calc = {
+          A: data.calc && data.nodes[data.calc.A] ? data.calc.A : null,
+          B: data.calc && data.nodes[data.calc.B] ? data.calc.B : null
+        };
+        newIds = Object.keys(state.nodes);
+        render();
+        fitView();
+        saveLocal();
+        toast('导入成功，共 ' + nodeCount() + ' 位家人');
+      } catch (err) {
+        toast('导入失败：' + (err.message || '文件不是本工具保存的格式'));
+      }
+    };
+    reader.readAsText(f);
+    this.value = '';
+  });
+
+  /* =========================================================
+     10. 示例数据
+     ========================================================= */
+  function loadDemo() {
+    var nodes = {};
+    function add(id, call, name, gender, birth, alive, father, mother) {
+      nodes[id] = {
+        id: id, call: call, name: name, gender: gender, birth: birth,
+        alive: alive !== false, callAuto: true, father: father || null, mother: mother || null, ord: 0
+      };
+    }
+    add('root', '自己', '李知遥', 'm', '1996-04-12', true, 'dad', 'mom');
+    add('sister', '姐姐', '李知夏', 'f', '1993-07-08', true, 'dad', 'mom');
+    add('dad', '爸爸', '李建国', 'm', '1968-03-05', true, 'gpa', 'gma');
+    add('mom', '妈妈', '王秀兰', 'f', '1970-08-21', true, 'mgpa', 'mgma');
+    add('gpa', '爷爷', '李长福', 'm', '1942-01-09', true);
+    add('gma', '奶奶', '赵桂英', 'f', '1944-11-02', false);
+    add('mgpa', '外公', '王德海', 'm', '1945-05-17', true);
+    add('mgma', '外婆', '陈玉梅', 'f', '1947-09-30', true);
+    add('wife', '老婆', '周可欣', 'f', '1996-10-03', true);
+    add('son', '儿子', '李小满', 'm', '2022-02-14', true, 'root', 'wife');
+    state = { rootId: 'root', nodes: nodes };
+    calc = { A: 'root', B: 'gma' };
+    newIds = Object.keys(nodes);
+    render();
+    fitView();
+    saveLocal();
+    toast('示例来啦，拖着方块去计算器试试～');
+  }
+  $('#demoBtn').addEventListener('click', loadDemo);
+
+  /* =========================================================
+     11. 启动
+     ========================================================= */
+  (function boot() {
+    var loaded = loadLocal();
+    if (loaded) {
+      state = { rootId: loaded.rootId, nodes: loaded.nodes };
+      calc = {
+        A: loaded.calc && loaded.nodes[loaded.calc.A] ? loaded.calc.A : null,
+        B: loaded.calc && loaded.nodes[loaded.calc.B] ? loaded.calc.B : null
+      };
+    } else {
+      state = blankState();
+    }
+    if (!state.nodes[state.rootId]) state.rootId = Object.keys(state.nodes)[0];
+    render();
+    fitView();
+    window.addEventListener('resize', function () {
+      var r = stageEl.getBoundingClientRect();
+      if (r.width) applyView();
+    });
+    setTimeout(fitView, 120);
+  })();
+
+})();
+</script>
+</body>
+</html>
