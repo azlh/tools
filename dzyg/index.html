@@ -1,0 +1,1063 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>emoji 动物园 · 十馆</title>
+<style>
+  *{box-sizing:border-box;}
+  html,body{height:100%;margin:0;}
+  body{
+    background:radial-gradient(1200px 700px at 50% -10%,#123347 0%,#081018 55%,#05090d 100%);
+    color:#e8f4fb;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+    overflow:hidden;-webkit-font-smoothing:antialiased;
+  }
+  .app{height:100vh;display:flex;flex-direction:column;padding:12px 16px 14px;gap:10px;}
+
+  .bar{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex:0 0 auto;}
+  .brand{font-size:15px;letter-spacing:.08em;color:#dff2ff;}
+  .brand .sub{font-size:9.5px;letter-spacing:.28em;color:#5f8299;margin-left:8px;}
+  .meta{font-size:11.5px;color:#7d9aae;letter-spacing:.06em;}
+  .meta b{color:#bfe6f7;font-weight:500;}
+
+  .tabs{display:flex;gap:7px;overflow-x:auto;flex:0 0 auto;padding:1px 1px 3px;scrollbar-width:none;}
+  .tabs::-webkit-scrollbar{display:none;}
+  .tab{
+    display:flex;align-items:center;gap:6px;padding:6px 11px;border-radius:11px;cursor:pointer;
+    background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.075);
+    font-size:12px;color:#9fbccd;white-space:nowrap;transition:.18s;font-family:inherit;
+  }
+  .tab .e{font-size:15px;line-height:1;}
+  .tab:hover{background:rgba(255,255,255,.09);color:#dff2ff;}
+  .tab.on{
+    background:linear-gradient(180deg,rgba(125,224,255,.26),rgba(125,224,255,.09));
+    border-color:rgba(125,224,255,.55);color:#f0fdff;
+    box-shadow:0 8px 22px -10px rgba(90,215,255,.85);
+  }
+
+  .stage{position:relative;flex:1;min-height:0;border-radius:20px;overflow:hidden;
+    box-shadow:0 34px 80px -46px #000, inset 0 0 0 1px rgba(255,255,255,.10);}
+  canvas{display:block;width:100%;height:100%;cursor:default;}
+
+  .hud{position:absolute;right:14px;top:12px;display:flex;align-items:center;gap:8px;
+    padding:7px 12px;border-radius:12px;background:rgba(4,12,18,.55);backdrop-filter:blur(8px);
+    border:1px solid rgba(255,255,255,.14);font-size:11.5px;color:#cfe7f4;letter-spacing:.05em;pointer-events:none;}
+  .hud .dot{width:6px;height:6px;border-radius:50%;background:#6ee7d4;box-shadow:0 0 10px #6ee7d4;}
+
+  .hint{position:absolute;left:14px;top:12px;font-size:11px;color:rgba(255,255,255,.62);
+    padding:6px 11px;border-radius:11px;background:rgba(4,12,18,.42);backdrop-filter:blur(6px);
+    border:1px solid rgba(255,255,255,.10);pointer-events:none;letter-spacing:.04em;}
+
+  .card{position:absolute;left:16px;bottom:16px;width:296px;max-width:calc(100% - 32px);
+    padding:14px 15px 15px;border-radius:16px;background:rgba(6,17,24,.86);
+    backdrop-filter:blur(14px);border:1px solid rgba(125,224,255,.24);
+    box-shadow:0 26px 60px -26px #000;
+    opacity:0;transform:translateY(12px);pointer-events:none;transition:.22s cubic-bezier(.2,.8,.2,1);}
+  .card.on{opacity:1;transform:none;pointer-events:auto;}
+  .c-top{display:flex;align-items:center;gap:11px;margin-bottom:9px;}
+  .c-e{font-size:30px;line-height:1;}
+  .c-n{font-size:14.5px;color:#f2fbff;letter-spacing:.04em;}
+  .c-t{font-size:10.5px;color:#6e93a8;margin-top:3px;letter-spacing:.06em;}
+  .c-x{margin-left:auto;align-self:flex-start;background:none;border:none;color:#6b8ba0;
+    font-size:13px;cursor:pointer;padding:2px 4px;border-radius:7px;font-family:inherit;}
+  .c-x:hover{color:#e6f7ff;background:rgba(255,255,255,.08);}
+  .c-d{font-size:12px;line-height:1.75;color:#a9c6d6;}
+  .c-d em{color:#8ee6ff;font-style:normal;}
+
+  @media (max-width:640px){
+    .app{padding:9px 10px 10px;gap:8px;}
+    .tab{padding:5px 9px;font-size:11px;}
+    .tab .e{font-size:13px;}
+    .card{width:calc(100% - 24px);left:12px;bottom:12px;}
+    .hint{display:none;}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="bar">
+    <div class="brand">🐾 EMOJI ZOO<span class="sub">十个场馆 · 按栖息地参观</span></div>
+    <div class="meta">共 <b id="total">0</b> 个园区 · <b id="totalA">0</b> 种动物</div>
+  </div>
+  <nav class="tabs" id="tabs"></nav>
+  <div class="stage">
+    <canvas id="cv"></canvas>
+    <div class="hint">点击动物看介绍 · ← → 切换园区</div>
+    <div class="hud"><span class="dot"></span><span id="hudName">—</span></div>
+    <div class="card" id="card"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ================= 工具 ================= */
+  var EMO = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji","EmojiOne Color",sans-serif';
+  function rnd(a, b) { return a + Math.random() * (b - a); }
+  function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      var t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function hash(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+
+  /* ================= 数据：园区 ================= */
+var ZONES = [
+    {
+      id: 'reef', n: '海洋馆', icon: '🌊', kind: 'water',
+      sky: ['#12749f', '#03161f'], floor: ['#e6d5a6', '#7f6638'],
+      deco: ['🌿', '🪨', '🫧'], decoN: 15,
+      animals: [
+        ['🐟', '小丑鱼', '住在海葵里，靠海葵的毒刺当保镖，一有动静就缩回去。', 'swim', 24],
+        ['🐠', '神仙鱼', '背鳍像一面扬起的旗，总在珊瑚之间慢慢巡游。', 'swim', 24],
+        ['🐡', '河豚', '受惊就把自己吹成球，全身的刺立刻立起来。', 'swim', 22],
+        ['🐋', '座头鲸', '游过时会唱长长的歌，尾巴一甩能掀起一片浪。', 'big', 48],
+        ['🐬', '海豚', '用回声定位认路，高兴了就跃出水面打转。', 'big', 36],
+        ['🦈', '鲨鱼', '鼻尖能嗅到很远的气味，习惯绕圈巡视领地。', 'big', 40],
+        ['🐙', '章鱼', '八条腕各有一个小脑，会变色，也会钻进石缝里躲起来。', 'float', 28],
+        ['🦑', '鱿鱼', '靠喷水倒退着跑，紧张时留下一团墨。', 'float', 26],
+        ['🪼', '水母', '九成五是水，没有心和脑，靠一张一缩漂浮一辈子。', 'float', 26],
+        ['🦞', '龙虾', '触须一直扫着地面，钳子敲贝壳的声音很远都听得见。', 'crawl', 24, null, 90, '', 1],
+        ['🦀', '螃蟹', '横着走比直着快，钳子举起来像在打招呼。', 'crawl', 22],
+        ['🦐', '对虾', '透明的小身子一弹一弹，遇到影子立刻蹦开。', 'crawl', 18],
+        ['🐚', '海螺', '背着螺旋的房子慢慢挪，壳口伸出一对触角。', 'crawl', 18, null, 0, '', 1],
+        ['🦪', '牡蛎', '两片壳闭得紧紧的，几乎一辈子不移动。', 'bottom', 20],
+        ['🧽', '海绵', '没有器官也没有神经，一辈子长在礁石上，靠滤水吃饭。', 'bottom', 18],
+        ['🪸', '珊瑚', '其实是成千上万只小虫分泌的骨骼，一年只长一两厘米。', 'bottom', 22],
+        ['🪱', '沙蚕', '在沙里钻来钻去，是这片海底最勤快的清洁工。', 'crawl', 14]
+      ]
+    },
+    {
+      id: 'wet', n: '湿地馆', icon: '💦', kind: 'land',
+      sky: ['#e2f0e6', '#7fa497'], floor: ['#4f6f4a', '#1e2f1e'],
+      deco: ['🌿', '🪷', '🪨', '🌾', '💧'], decoN: 14, fg: ['🌿', '🪷'],
+      animals: [
+        ['🐊', '鳄鱼', '浮在水面只露出眼睛，一动不动能等上半天。', 'crawl', 36, null, 50],
+        ['🦛', '河马', '白天泡在水里，晚上才上岸吃草，跑起来比人快。', 'walk', 34],
+        ['🐢', '水龟', '晒太阳是为了升体温，跑不快但特别能活。', 'crawl', 22],
+        ['🦦', '水獭', '仰躺在水面上，把石头放在肚子上砸贝壳。', 'crawl', 22],
+        ['🦫', '河狸', '用牙咬断树筑坝，家门永远开在水下。', 'crawl', 22],
+        ['🦩', '火烈鸟', '吃的藻类让它变成粉色，喜欢单腿站着睡。', 'walk', 26],
+        ['🦢', '天鹅', '终身配对，飞起来像一排白色的逗号。', 'walk', 26],
+        ['🦆', '绿头鸭', '屁股一翘扎进水里吃草，羽毛天生防水。', 'walk', 20],
+        ['🐸', '牛蛙', '鼓着腮帮子叫，舌头一伸就卷住飞过的虫。', 'walk', 34, { b: 'FROG', s: 0.56, x: 0, y: -0.62 }]
+      ]
+    },
+    {
+      id: 'desert', n: '沙漠馆', icon: '🏜', kind: 'land',
+      sky: ['#ffe3b8', '#e6a05e'], floor: ['#e8c894', '#ab7c3a'],
+      deco: ['🌵', '🪨', '☀️', '🌾'], decoN: 10, fg: ['🌵'],
+      animals: [
+        ['🐪', '单峰驼', '驼峰里存的是脂肪不是水，能十几天不喝一口。', 'walk', 34],
+        ['🐫', '双峰驼', '两个驼峰背在身上，能扛着货走完一整片沙漠。', 'walk', 36],
+        ['🦅', '金雕', '乘着热气流盘旋，能看清两公里外的兔子。', 'fly', 30],
+        ['🐁', '跳鼠', '后腿像弹簧，一跃能跳出自己身长的十几倍。', 'hop', 16, null, 0, 'sepia(1) saturate(2.2) hue-rotate(-10deg) brightness(.98) contrast(1.10)'],
+        ['🐍', '响尾蛇', '尾巴末端有一串角质环，一摇就沙沙作响。', 'crawl', 20, null, 0, 'sepia(1) saturate(2.2) hue-rotate(-10deg) brightness(.98) contrast(1.10)'],
+        ['🪲', '沙漠甲虫', '背上能结露水，清晨把水珠一路引到嘴里。', 'crawl', 15, null, 250, 'grayscale(1) brightness(0.35) contrast(1.4)'],
+        ['🦎', '沙蜥', '脚趾上有细毛，能在滚烫的沙子上飞快地跑。', 'crawl', 18, null, -50, 'sepia(1) saturate(2.4) hue-rotate(-6deg) brightness(1.02) contrast(1.12)'],
+        ['🦂', '蝎子', '钳子开路，尾巴举着毒针，其实很怕光。', 'crawl', 18, null, 90]
+      ]
+    },
+    {
+      id: 'savanna', n: '草原馆', icon: '🌾', kind: 'land',
+      sky: ['#ffd79a', '#e08b45'], floor: ['#cfae6b', '#7d5527'],
+      deco: ['🌳', '🌾', '🌿', '🪨', '☁️'], decoN: 12, fg: ['🌾'],
+      animals: [
+        ['🐘', '大象', '用鼻子洗澡、打招呼，走路时耳朵一扇一扇地散热。', 'walk', 40],
+        ['🦒', '长颈鹿', '脖子再长也只有七节颈椎，低头喝水要先叉开前腿。', 'walk', 40],
+        ['🦓', '斑马', '每匹的条纹都不一样，像指纹那样独一份。', 'walk', 30],
+        ['🦏', '犀牛', '皮厚得离谱，却最爱在泥坑里打滚。', 'walk', 36],
+        ['🦬', '野牛', '成群迁徙，遇到危险把小牛围在中间。', 'walk', 34],
+        ['🐎', '野马', '喜欢逆风奔跑，鬃毛在风里像一面旗。', 'walk', 30],
+        ['🫏', '野驴', '嗓门极大，一叫整片草原都听得见。', 'walk', 28],
+        ['🦘', '袋鼠', '用尾巴当第五条腿，一跳能有八九米远。', 'hop', 28],
+        ['🦨', '臭鼬', '喷出的气味能飘很远，警告时先把尾巴竖起来。', 'walk', 20],
+        ['🦉', '猫头鹰', '脖子能转两百七十度，飞起来一点声音都没有。', 'fly', 19],
+        ['🦁', '狮子', '母狮负责捕猎，雄狮负责守住这一片地盘。', 'walk', 34, { b: '🐈', s: 0.66, x: -0.21, y: -0.75 }]
+      ]
+    },
+    {
+      id: 'farm', n: '田地馆', icon: '🌱', kind: 'land',
+      sky: ['#dcefff', '#8ec6ee'], floor: ['#8ec256', '#3a681f'],
+      deco: ['🌾', '🌻', '🌼', '🪵', '🪹', '🌳'], decoN: 13, fg: ['🌾', '🌻'],
+      animals: [
+        ['🐂', '黄牛', '慢慢反刍，一天要嚼上万次。', 'walk', 34],
+        ['🐖', '猪', '其实很爱干净，泥浴是为了防晒和降温。', 'walk', 26],
+        ['🐏', '绵羊', '羊毛一年能长十几厘米，剪下来织成毛衣。', 'walk', 26],
+        ['🐓', '公鸡', '天没亮就开始打鸣，是农场的闹钟。', 'walk', 20],
+        ['🦃', '火鸡', '激动时头颈会变色，尾巴张开像把扇子。', 'walk', 24],
+        ['🪿', '鹅', '看家比狗还凶，见着生人就伸长脖子追。', 'walk', 22],
+        ['🐕', '家犬', '看家、放牧、陪着跑，天生就想和人待在一起。', 'walk', 20],
+        ['🐈', '家猫', '一天睡十六个小时，剩下的时间都在巡视领地。', 'walk', 22],
+        ['🐇', '家兔', '耳朵能转动收声，高兴时会原地弹跳。', 'hop', 20],
+        ['🐹', '仓鼠', '腮帮子能塞下半个仓库的粮食，天一黑就上跑步轮。', 'walk', 20, { b: 'HAMSTER', s: 0.58, x: 0, y: -0.66 }],
+        ['🦎', '壁虎', '脚趾上长着细毛，靠分子间引力贴住墙面走。', 'crawl', 15, null, -55, 'saturate(1.3) brightness(.88) contrast(1.05)'],
+        ['🕊️', '白鸽', '认路的本事惊人，放出去能飞几百公里回家。', 'fly', 20]
+      ]
+    },
+    {
+      id: 'forest', n: '森林馆', icon: '🌳', kind: 'land', canopy: true, ds: 1.2,
+      sky: ['#d6ecdd', '#6f9f80'], floor: ['#4c7436', '#1b2c12'],
+      deco: ['🌲', '🌳', '🌿', '🍄', '🪵', '🌼'], decoN: 16, fg: ['🌿', '🍄'],
+      animals: [
+        ['🦌', '梅花鹿', '背上的白点像梅花，秋天会换一身厚毛。', 'walk', 30],
+        ['🐿️', '松鼠', '把坚果埋满整片林子，忘掉的那些就长成树。', 'hop', 18],
+        ['🦔', '刺猬', '一害怕就卷成刺球，晚上才出来找虫子。', 'crawl', 16],
+        ['🦇', '蝙蝠', '靠超声波在黑夜里飞，一晚能吃掉上千只虫。', 'fly', 18],
+        ['🦡', '獾', '白天躲在地洞里，晚上出来挖土找蚯蚓。', 'walk', 22],
+        ['🦊', '赤狐', '耳朵能听见雪层下的老鼠，大尾巴当围巾用。', 'walk', 26, { b: '🐅', s: 0.64, x: -0.32, y: -0.73 }],
+        ['🐦', '小鸟', '身子小小叫得最响，清早把整片树林叫醒。', 'fly', 14],
+        ['🐻', '棕熊', '秋天拼命吃胖自己，然后睡过一整个冬天。', 'walk', 36, { b: '🦣', s: 0.68, x: -0.32, y: -0.58 }],
+        ['🦝', '浣熊', '吃东西前总要洗一洗，其实是在摸食物的形状。', 'walk', 24, { b: '🦨', s: 0.60, x: -0.27, y: -0.50 }],
+        ['🐗', '野猪', '鼻子拱土找根茎，一跑起来能撞开整片灌木。', 'walk', 30, { b: '🦬', s: 0.70, x: -0.29, y: -0.56 }],
+        ['🐨', '考拉', '抱着桉树睡二十个小时，一辈子只吃这一种树叶。', 'walk', 30, { b: 'KOALA', s: 0.56, x: 0, y: -0.66 }],
+        ['🐼', '大熊猫', '一天要啃十几公斤竹子，吃累了就抱着竹子睡。', 'walk', 30, { b: 'PANDA', s: 0.56, x: 0, y: -0.68 }]
+      ]
+    },
+    {
+      id: 'rain', n: '雨林馆', icon: '🌴', kind: 'land', canopy: true, ds: 1.15,
+      sky: ['#9fe0b4', '#2c6b48'], floor: ['#3d5a24', '#15220d'],
+      deco: ['🌴', '🌳', '🌿', '🍃', '🌸', '🪵'], decoN: 15, fg: ['🌿', '🍃'],
+      animals: [
+        ['🐒', '猕猴', '在树冠间荡来荡去，尾巴就是第五只手。', 'walk', 26],
+        ['🦍', '大猩猩', '一家由银背首领带着，敲胸口是在宣示地盘。', 'walk', 36],
+        ['🦧', '红毛猩猩', '最爱独来独往，用大叶子当伞挡雨。', 'walk', 34],
+        ['🐅', '老虎', '独居的猎手，斑纹在草丛里几乎看不出来。', 'walk', 32],
+        ['🐆', '花豹', '把猎物拖到树上慢慢吃，爬树比走路还稳。', 'walk', 30],
+        ['🦜', '金刚鹦鹉', '叫声能传很远，一对象成双成对地飞。', 'fly', 24],
+        ['🦚', '孔雀', '开屏的是雄鸟，尾羽上有上百只眼睛似的斑纹。', 'walk', 30],
+        ['🦥', '树懒', '一天睡十五个小时，动一下要花好几分钟。', 'crawl', 22],
+        ['🐍', '蟒蛇', '不用咀嚼，整个吞下猎物再慢慢消化。', 'crawl', 24],
+        ['🐦‍⬛', '乌鸦', '全身漆黑，会拿树枝勾虫子，还认得住每一张脸。', 'fly', 18],
+        ['🐀', '树鼠', '夜里沿着藤蔓奔跑，什么都想啃一口。', 'crawl', 14]
+      ]
+    },
+    {
+      id: 'polar', n: '雪原馆', icon: '❄️', kind: 'land',
+      sky: ['#eaf7ff', '#8fb8d6'], floor: ['#dbe9f3', '#7d9cb0'], sun: '215,240,255',
+      deco: ['🏔', '❄️', '🌲', '🪨', '☁️'], decoN: 12,
+      animals: [
+        ['🐧', '企鹅', '在冰面上用肚子滑行，翅膀早就退化成了鳍。', 'walk', 24],
+        ['🦭', '海豹', '圆滚滚地趴在冰上，一下水就变成鱼雷。', 'crawl', 28],
+        ['🐐', '岩羊', '能在近乎垂直的岩壁上跳跃，蹄子像吸盘。', 'walk', 26],
+        ['🦙', '羊驼', '住安第斯高山，毛又长又软，脾气还挺倔。', 'walk', 28],
+        ['🫎', '驯鹿', '雌雄都长角，蹄子宽大像雪鞋，一年迁徙上千公里。', 'walk', 34, { b: '🐂', s: 0.56, x: -0.36, y: -0.86 }],
+        ['🐺', '灰狼', '成群行动，用嚎叫联络，一晚能走上几十公里。', 'walk', 30, { b: '🐩', s: 0.68, x: -0.21, y: -0.82 }],
+        ['🐆', '雪豹', '尾巴几乎和身体一样长，从三米高的岩壁一跃而下也不受伤。', 'walk', 34, null, 0, 'grayscale(1) brightness(1.55) contrast(1.15)'],
+        ['🐻‍❄️', '北极熊', '在浮冰之间游几百公里，嗅觉能闻到几公里外的海豹。', 'walk', 34, { b: 'POLAR', s: 0.56, x: 0, y: -0.66 }]
+      ]
+    },
+    {
+      id: 'insect', n: '昆虫馆', icon: '☘', kind: 'land', as: 1.6, ds: 0.75,
+      sky: ['#f2f9cf', '#9dbd62'], floor: ['#6d9c3a', '#2c4616'],
+      deco: ['🌼', '🌿', '🍄', '🌱', '🕸', '🪵'], decoN: 18, fg: ['🌱', '🌿'],
+      animals: [
+        ['🪳', '蟑螂', '跑得比谁都快，白天永远躲在缝隙里。', 'crawl', 13, null, 260],
+        ['🪲', '甲虫', '背上是一对硬壳，飞的时候张开露出薄翅。', 'crawl', 15, null, 250],
+        ['🐌', '蜗牛', '走过的地方留下亮亮的黏液路，牙齿有上万颗。', 'crawl', 13],
+        ['🐜', '蚂蚁', '排队靠气味，一只发现食物整巢都会赶来。', 'crawl', 11],
+        ['🕷', '蜘蛛', '吐丝结网，靠震动判断猎物有没有落网。', 'crawl', 15, null, 270],
+        ['🐛', '毛毛虫', '一生要吃下比自己重几千倍的叶子。', 'crawl', 13],
+        ['🦋', '蝴蝶', '翅膀上的鳞片拼出彩色花纹，靠花蜜过活。', 'flutter', 17],
+        ['🦗', '蟋蟀', '摩擦翅膀唱歌，天越热叫得越响。', 'crawl', 13],
+        ['🐞', '瓢虫', '红色的鞘翅是警告：我有毒，别吃我。', 'crawl', 13, null, 270],
+        ['🪰', '苍蝇', '复眼由四千个小眼组成，反应快到打不着。', 'flutter', 13, null, 260],
+        ['🐝', '蜜蜂', '跳八字舞告诉同伴花在哪，一天要访上千朵花。', 'flutter', 13],
+        ['🦟', '蚊子', '靠二氧化碳锁定目标，翅膀一秒扇六百次。', 'fly', 12],
+        ['🪱', '蚯蚓', '在土里钻洞松土，断成两截还能各自长回去。', 'crawl', 12],
+        ['🪶', '枯叶蛾', '翅膀像一片枯叶，停着不动时连叶脉都模仿。', 'flutter', 15]
+      ]
+    },
+    {
+      id: 'ancient', n: '远古馆', icon: '🦴', kind: 'land',
+      sky: ['#4a3352', '#140d19'], floor: ['#514036', '#1f1712'],
+      deco: ['🌋', '🪨', '🌿', '🦴', '🏔'], decoN: 11, fg: ['🌿'],
+      animals: [
+        ['🦕', '腕龙', '脖子有十几米长，一天要吃下一吨树叶。', 'walk', 48],
+        ['🦖', '霸王龙', '咬合力惊人，前肢却短得几乎够不到嘴。', 'walk', 42],
+        ['🦤', '渡渡鸟', '不会飞，见到人也不怕，最后消失在一座孤岛上。', 'walk', 26],
+        ['🦣', '猛犸', '披着长毛的象，象牙弯成圆弧，走过冰封的草原。', 'walk', 46],
+        ['🐉', '神龙', '神话生物，腾云驾雾，能长能短，见首不见尾。', 'fly', 40]
+      ]
+    }
+  ];
+
+  var TOTAL_ANIMALS = ZONES.reduce(function (s, z) { return s + z.animals.length; }, 0);
+  document.getElementById('total').textContent = ZONES.length;
+  document.getElementById('totalA').textContent = TOTAL_ANIMALS;
+
+  /* ================= 画布 ================= */
+  var cv = document.getElementById('cv');
+  var ctx = cv.getContext('2d');
+  var W = 0, H = 0, DPR = 1;
+
+  var zoneIdx = 0;
+  var zone = null;
+  var items = [];      // 装饰 + 动物，按 layer 排序
+  var animals = [];
+  var hearts = [];
+  var puffs = [];
+  var motes = [];
+  var groundSpecks = [];
+  var time = 0;
+  var sel = null;
+  window.__zoo = { animals: function () { return animals; }, items: function () { return items; } };
+
+  function resize() {
+    var box = cv.parentElement.getBoundingClientRect();
+    W = Math.max(320, box.width);
+    H = Math.max(260, box.height);
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    cv.width = Math.round(W * DPR);
+    cv.height = Math.round(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    buildScene();
+  }
+
+  /* ================= 地形 ================= */
+  function horizonY() { return H * (zone.kind === 'water' ? 0.15 : 0.44); }
+  function groundY(l) { return H * 0.44 + l * (H * 0.55); }
+  function bandY(l) { return H * 0.18 + l * (H * 0.66); }
+  function scaleOf(l) { return 0.92 + l * 1.12; }
+  function sandTop(x) {
+    return H * 0.82 + Math.sin(x * 0.0042 + 1.2) * 20 + Math.sin(x * 0.011) * 6;
+  }
+
+  /* ================= 场景构建 ================= */
+  function buildScene() {
+    var z = ZONES[zoneIdx];
+    zone = z;
+    animals = [];
+    items = [];
+    hearts = [];
+    puffs = [];
+    sel = null;
+    closeCard();
+
+    var R = mulberry32(hash(z.id + W + 'x' + H));
+
+    // 装饰：远 / 中 / 近 三层，拉开景深
+    var bands = [
+      { l0: 0.03, l1: 0.20, s: 1.75, a: 0.55, n: Math.round((z.decoN || 10) * 0.40) },
+      { l0: 0.26, l1: 0.62, s: 1.05, a: 0.85, n: Math.round((z.decoN || 10) * 0.35) },
+      { l0: 0.70, l1: 1.00, s: 0.72, a: 1.00, n: Math.round((z.decoN || 10) * 0.25) }
+    ];
+    if (z.kind === 'water') {
+      for (var i0 = 0; i0 < (z.decoN || 10); i0++) {
+        var e0 = z.deco[Math.floor(R() * z.deco.length)];
+        items.push({
+          deco: true, e: e0, layer: 0.4 + R() * 0.6,
+          x: W * (0.03 + R() * 0.94), base: (26 + R() * 22) * (z.ds || 1),
+          scale: 1, alpha: 0.95, sway: R() * 6.28
+        });
+      }
+    } else {
+      for (var b2 = 0; b2 < bands.length; b2++) {
+        var bd = bands[b2];
+        for (var n2 = 0; n2 < bd.n; n2++) {
+          var e = z.deco[Math.floor(R() * z.deco.length)];
+          items.push({
+            deco: true, e: e, layer: bd.l0 + R() * (bd.l1 - bd.l0),
+            x: W * (0.02 + R() * 0.96), base: (24 + R() * 20) * (z.ds || 1),
+            scale: bd.s, alpha: bd.a, sway: R() * 6.28
+          });
+        }
+      }
+    }
+
+    // 前景植物（贴近镜头，制造层次）
+    if (z.fg) {
+      for (var fgi = 0; fgi < 5; fgi++) {
+        items.push({
+          deco: true, fore: true, e: z.fg[fgi % z.fg.length],
+          layer: 1.02,
+          x: W * (0.06 + (fgi / 4) * 0.88 + (R() - 0.5) * 0.05),
+          base: 30 + R() * 26, scale: 1, alpha: 0.9, sway: R() * 6.28
+        });
+      }
+    }
+
+    // 动物
+    z.animals.forEach(function (a, i) {
+      var layer = 0.12 + ((i * 0.381 + 0.13) % 1) * 0.84;
+      var ob = {
+        e: a[0], n: a[1], d: a[2], act: a[3], base: a[4], mix: a[5] || null, rot: a[6] || 0, f: a[7] || '', fl: a[8] || 0,
+        layer: layer,
+        size: a[4] * scaleOf(layer) * (z.as || (z.kind === 'water' ? 1 : 1.12)),
+        x: W * (0.08 + Math.random() * 0.84),
+        y: 0,
+        dir: Math.random() < 0.5 ? -1 : 1,
+        phase: Math.random() * 6.28,
+        pause: Math.random() * 2,
+        react: 0,
+        mv: 0
+      };
+      ob.baseY = (a[3] === 'crawl' || a[3] === 'bottom' || a[3] === 'walk' || a[3] === 'hop')
+        ? groundY(layer) : bandY(layer);
+      if (zone.kind === 'water') {
+        if (a[3] === 'crawl' || a[3] === 'bottom') ob.baseY = sandTop(ob.x) + 2;
+        else ob.baseY = bandY(layer);
+      } else if (a[3] === 'fly' || a[3] === 'flutter') {
+        ob.baseY = H * (a[3] === 'fly' ? (0.10 + Math.random() * 0.26) : (0.40 + Math.random() * 0.14));
+      }
+      ob.y = ob.baseY;
+
+      // 飞行类用李萨如轨迹
+      if (a[3] === 'fly' || a[3] === 'flutter') {
+        ob.cx = ob.x;
+        ob.cy = ob.baseY;
+        ob.rx = (a[3] === 'fly' ? 90 : 34) + Math.random() * (a[3] === 'fly' ? 110 : 26);
+        ob.ry = (a[3] === 'fly' ? 16 : 8) + Math.random() * (a[3] === 'fly' ? 18 : 10);
+        ob.w1 = 0.16 + Math.random() * 0.16;
+        ob.w2 = 0.3 + Math.random() * 0.4;
+        ob.o1 = Math.random() * 6.28;
+        ob.o2 = Math.random() * 6.28;
+      }
+      if (a[3] === 'swim' || a[3] === 'big' || a[3] === 'float') {
+        ob.hd = Math.random() * 6.28;
+      }
+      ob.spd = {
+        walk: 12 + Math.random() * 12,
+        hop: 26 + Math.random() * 20,
+        crawl: 5 + Math.random() * 8,
+        bottom: 0.4,
+        swim: 16 + Math.random() * 16,
+        big: 12 + Math.random() * 10,
+        float: 6 + Math.random() * 6,
+        fly: 0,
+        flutter: 0
+      }[a[3]] || 10;
+      ob.hopH = 12 + Math.random() * 12;
+      ob.hopT = Math.random() * 2;
+      ob.minX = ob.size * 0.9 + 10;
+      ob.maxX = W - ob.size * 0.9 - 10;
+      animals.push(ob);
+      items.push(ob);
+    });
+
+    items.sort(function (a, b) { return a.layer - b.layer; });
+
+    // 地面草丝
+    groundSpecks = [];
+    if (z.kind !== 'water') {
+      for (var s2 = 0; s2 < 170; s2++) {
+        groundSpecks.push({
+          x: Math.random() * W,
+          l: 0.04 + Math.random() * 0.96,
+          w: 2 + Math.random() * 9,
+          a: 0.05 + Math.random() * 0.08,
+          light: Math.random() < 0.35
+        });
+      }
+    }
+
+    // 漂浮微粒
+    motes = [];
+    for (var m = 0; m < 46; m++) {
+      motes.push({
+        x: Math.random() * W, y: Math.random() * H,
+        r: 0.6 + Math.random() * 1.8,
+        vy: -(4 + Math.random() * 10),
+        vx: (Math.random() - 0.5) * 8,
+        a: 0.10 + Math.random() * 0.25
+      });
+    }
+
+    document.getElementById('hudName').textContent = z.icon + ' ' + z.n + ' · ' + z.animals.length + ' 种';
+  }
+
+  /* ================= 行为 ================= */
+  function updateAnimal(a, dt) {
+    a.phase += dt;
+    if (a.react > 0) a.react = Math.max(0, a.react - dt);
+
+    if (a.act === 'walk' || a.act === 'crawl') {
+      if (zone.kind === 'water') a.baseY = sandTop(a.x) + 2;
+      if (a.pause > 0) {
+        a.pause -= dt; a.mv *= 0.86;
+      } else {
+        a.mv = Math.min(1, a.mv + dt * 4);
+        a.x += a.dir * a.spd * dt * a.mv;
+        if (a.x < a.minX) { a.x = a.minX; a.dir = 1; }
+        if (a.x > a.maxX) { a.x = a.maxX; a.dir = -1; }
+        if (Math.random() < dt * 0.22) a.pause = rnd(0.6, 2.6);
+      }
+      var bobA = a.act === 'crawl' ? 1.1 : 1.9;
+      a.y = a.baseY + Math.sin(a.phase * (a.act === 'crawl' ? 7 : 9)) * bobA * a.mv;
+
+    } else if (a.act === 'hop') {
+      a.hopT += dt;
+      var cyc = 1.4 + (a.size > 26 ? 0.4 : 0);
+      var p = (a.hopT % cyc) / cyc;
+      if (p < 0.58) {
+        var q = p / 0.58;
+        a.x += a.dir * a.spd * dt;
+        a.y = a.baseY - Math.sin(q * Math.PI) * a.hopH;
+        a.mv = 1;
+        if (a.x < a.minX) { a.x = a.minX; a.dir = 1; }
+        if (a.x > a.maxX) { a.x = a.maxX; a.dir = -1; }
+      } else {
+        a.y = a.baseY; a.mv = 0;
+        if (Math.random() < dt * 0.5) a.dir *= -1;
+      }
+
+    } else if (a.act === 'fly' || a.act === 'flutter') {
+      var nx = a.cx + Math.sin(a.phase * a.w1 + a.o1) * a.rx;
+      var ny = a.cy + Math.sin(a.phase * a.w2 + a.o2) * a.ry;
+      a.dir = nx > a.x ? 1 : -1;
+      a.x = nx; a.y = ny;
+      if (a.x < 20 || a.x > W - 20) { a.cx = W * 0.5; }
+
+    } else if (a.act === 'swim' || a.act === 'big' || a.act === 'float') {
+      if (a.act === 'float') {
+        a.y = a.baseY + Math.sin(a.phase * 0.8) * a.size * 0.45;
+        a.x += Math.sin(a.phase * 0.32 + 1) * a.spd * dt;
+      } else {
+        a.hd += Math.sin(a.phase * 0.55 + a.layer * 6) * dt * (a.act === 'big' ? 0.55 : 0.95);
+        a.x += Math.cos(a.hd) * a.spd * dt;
+        a.y += Math.sin(a.hd) * a.spd * 0.45 * dt;
+      }
+      if (a.x < a.minX) { a.x = a.minX; a.hd = Math.PI - a.hd; }
+      if (a.x > a.maxX) { a.x = a.maxX; a.hd = Math.PI - a.hd; }
+      var topL = zone.kind === 'water' ? H * 0.20 : H * 0.12;
+      var botL = zone.kind === 'water'
+        ? Math.min(H * 0.80, sandTop(a.x) - a.size * 0.35)
+        : groundY(a.layer) - a.size * 0.3;
+      if (a.y < topL) { a.y = topL; if (a.act !== 'float') a.hd = -a.hd; }
+      if (a.y > botL) { a.y = botL; if (a.act !== 'float') a.hd = -a.hd; }
+      a.dir = (a.act === 'float') ? a.dir : (Math.cos(a.hd) > 0 ? 1 : -1);
+
+    } else if (a.act === 'bottom') {
+      if (zone.kind === 'water') a.baseY = sandTop(a.x) + 2;
+      a.y = a.baseY + Math.sin(a.phase * 0.9) * 0.7;
+    }
+  }
+
+  /* ================= 绘制 ================= */
+  function drawSky() {
+    var g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, zone.sky[0]);
+    g.addColorStop(1, zone.sky[1]);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  function drawWaterBase() {
+    // 光柱
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (var i = 0; i < 5; i++) {
+      var x = W * (0.06 + i * 0.21) + Math.sin(time * 0.16 + i) * 16;
+      var wdt = W * (0.05 + (i % 3) * 0.02);
+      var gr = ctx.createLinearGradient(x, 0, x + wdt * 1.6, H);
+      gr.addColorStop(0, 'rgba(190,245,255,.16)');
+      gr.addColorStop(1, 'rgba(190,245,255,0)');
+      ctx.fillStyle = gr;
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x + wdt, 0);
+      ctx.lineTo(x + wdt * 2.6, H);
+      ctx.lineTo(x + wdt * 0.9, H);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // 水面
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(0, horizonY());
+    for (var x2 = 0; x2 <= W; x2 += 14) {
+      ctx.lineTo(x2, horizonY() + Math.sin(x2 * 0.012 + time * 0.9) * 4);
+    }
+    ctx.lineTo(W, 0); ctx.lineTo(0, 0); ctx.closePath();
+    var sg = ctx.createLinearGradient(0, 0, 0, horizonY());
+    sg.addColorStop(0, 'rgba(150,235,255,.30)');
+    sg.addColorStop(1, 'rgba(150,235,255,.05)');
+    ctx.fillStyle = sg; ctx.fill();
+    ctx.restore();
+
+    // 沙地
+    ctx.beginPath();
+    ctx.moveTo(0, H);
+    ctx.lineTo(0, sandTop(0));
+    for (var xg = 0; xg <= W; xg += 14) {
+      ctx.lineTo(xg, sandTop(xg));
+    }
+    ctx.lineTo(W, H);
+    ctx.closePath();
+    var fg = ctx.createLinearGradient(0, H * 0.6, 0, H);
+    fg.addColorStop(0, zone.floor[0]);
+    fg.addColorStop(1, zone.floor[1]);
+    ctx.fillStyle = fg; ctx.fill();
+
+    // 沙面高光 + 沙粒
+    ctx.save();
+    ctx.beginPath();
+    for (var xs = 0; xs <= W; xs += 12) {
+      if (xs === 0) ctx.moveTo(0, sandTop(0) + 1.5);
+      else ctx.lineTo(xs, sandTop(xs) + 1.5);
+    }
+    ctx.strokeStyle = 'rgba(255,255,255,.22)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    for (var gi = 0; gi < 150; gi++) {
+      var gx = (gi * 97.3) % W;
+      var gy = sandTop(gx) + 18 + ((gi * 53.7) % (H - sandTop(gx) - 22));
+      if (gy > H - 4) continue;
+      ctx.fillStyle = gi % 3 === 0 ? 'rgba(255,255,255,.10)' : 'rgba(90,64,30,.12)';
+      ctx.beginPath();
+      ctx.arc(gx, gy, 1 + (gi % 3) * 0.6, 0, 6.283);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawLandBase() {
+    var hz = horizonY();
+
+    // 太阳光晕
+    ctx.save();
+    var sx = W * 0.78, sy = H * 0.14;
+    var sun = ctx.createRadialGradient(sx, sy, 0, sx, sy, H * 0.55);
+    var sc = zone.sun || '255,246,214';
+    sun.addColorStop(0, 'rgba(' + sc + ',.55)');
+    sun.addColorStop(0.25, 'rgba(' + sc + ',.16)');
+    sun.addColorStop(1, 'rgba(' + sc + ',0)');
+    ctx.fillStyle = sun;
+    ctx.fillRect(0, 0, W, hz + 20);
+    ctx.restore();
+
+    // 云
+    ctx.save();
+    ctx.globalAlpha = 0.16;
+    ctx.fillStyle = '#ffffff';
+    for (var c = 0; c < 4; c++) {
+      var cx = ((time * 6 + c * 380) % (W + 420)) - 210;
+      var cy = H * (0.10 + c * 0.055);
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, 86, 20, 0, 0, 6.283);
+      ctx.ellipse(cx + 54, cy + 6, 56, 14, 0, 0, 6.283);
+      ctx.ellipse(cx - 48, cy + 8, 44, 12, 0, 0, 6.283);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // 远山两层
+    for (var k = 0; k < 2; k++) {
+      ctx.save();
+      ctx.globalAlpha = k === 0 ? 0.16 : 0.26;
+      ctx.fillStyle = k === 0 ? '#000000' : '#000000';
+      var amp = k === 0 ? 34 : 22;
+      var off = k === 0 ? 0 : 12;
+      ctx.beginPath();
+      ctx.moveTo(0, hz + 30);
+      for (var i = 0; i <= W; i += 18) {
+        ctx.lineTo(i, hz - 10 - off - Math.sin(i * 0.0042 + k * 2.1) * amp - Math.sin(i * 0.0141 + k) * 9);
+      }
+      ctx.lineTo(W, hz + 60); ctx.lineTo(0, hz + 60); ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 地面
+    ctx.beginPath();
+    ctx.moveTo(0, hz);
+    for (var x = 0; x <= W; x += 14) {
+      ctx.lineTo(x, hz + Math.sin(x * 0.006 + 2) * 4);
+    }
+    ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath();
+    var g = ctx.createLinearGradient(0, hz, 0, H);
+    g.addColorStop(0, zone.floor[0]);
+    g.addColorStop(0.55, zone.floor[0]);
+    g.addColorStop(1, zone.floor[1]);
+    ctx.fillStyle = g; ctx.fill();
+
+    // 地面横向层次
+    ctx.save();
+    for (var sp = 0; sp < groundSpecks.length; sp++) {
+      var gs = groundSpecks[sp];
+      ctx.fillStyle = gs.light
+        ? 'rgba(255,255,255,' + (gs.a * 0.85).toFixed(3) + ')'
+        : 'rgba(0,0,0,' + gs.a.toFixed(3) + ')';
+      ctx.fillRect(gs.x, groundY(gs.l), gs.w, 1 + gs.l * 2);
+    }
+    ctx.restore();
+
+    // 地平线雾
+    var mg = ctx.createLinearGradient(0, hz - 40, 0, hz + 90);
+    mg.addColorStop(0, 'rgba(255,255,255,0)');
+    mg.addColorStop(0.42, 'rgba(255,255,255,.13)');
+    mg.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = mg;
+    ctx.fillRect(0, hz - 40, W, 130);
+
+    // 前景压暗
+    var fg2 = ctx.createLinearGradient(0, H * 0.82, 0, H);
+    fg2.addColorStop(0, 'rgba(0,0,0,0)');
+    fg2.addColorStop(1, 'rgba(0,0,0,.28)');
+    ctx.fillStyle = fg2;
+    ctx.fillRect(0, H * 0.82, W, H * 0.18);
+
+    // 丛林树冠
+    if (zone.canopy) {
+      ctx.save();
+      ctx.globalAlpha = 0.62;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      for (var t2 = 0; t2 < 13; t2++) {
+        var tx = W * (t2 / 12) + Math.sin(t2 * 2.1) * 24;
+        var fs = H * (0.075 + ((t2 * 7) % 5) * 0.014);
+        ctx.font = fs.toFixed(0) + 'px ' + EMO;
+        ctx.fillText(t2 % 3 === 0 ? '🌿' : (t2 % 3 === 1 ? '🍃' : '🌳'), tx, -fs * 0.55 + Math.sin(t2) * 6);
+      }
+      ctx.restore();
+    }
+  }
+
+  function drawBearBody(c, S, mode) {
+    c.save();
+    var w = S * 0.58, h = S * 0.60;
+    var polar = mode === 'polar';
+    var limb = polar ? ['#e8f1f8', '#adc4d8']
+      : mode === 'koala' ? ['#9b9ea2', '#7c7f84']
+        : ['#3b3b3b', '#1d1d1d'];
+    var torso = polar ? ['#ffffff', '#cfe0ee']
+      : mode === 'koala' ? ['#b9bcc0', '#94979b']
+        : ['#ffffff', '#dcdcdc'];
+    function grad(a, b, y0, y1) { var g = c.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, a); g.addColorStop(1, b); return g; }
+    var dark = grad(limb[0], limb[1], -h * 0.4, 0.05);
+    // 后腿
+    c.fillStyle = dark;
+    c.beginPath(); c.ellipse(-w * 0.28, -h * 0.05, w * 0.19, h * 0.11, 0, 0, 6.283); c.fill();
+    c.beginPath(); c.ellipse(w * 0.28, -h * 0.05, w * 0.19, h * 0.11, 0, 0, 6.283); c.fill();
+    // 躯干（北极熊：实白 + 浅蓝灰描边，免得在白雪花掉）
+    c.fillStyle = grad(torso[0], torso[1], -h * 1.02, -h * 0.02);
+    c.beginPath(); c.ellipse(0, -h * 0.54, w * 0.44, h * 0.47, 0, 0, 6.283); c.fill();
+    if (polar) {
+      c.strokeStyle = 'rgba(122,158,188,.85)';
+      c.lineWidth = Math.max(0.8, S * 0.026);
+      c.stroke();
+    }
+    // 肩
+    c.fillStyle = dark;
+    c.beginPath(); c.ellipse(0, -h * 0.92, w * 0.40, h * 0.16, 0, 0, 6.283); c.fill();
+    // 手臂
+    c.beginPath(); c.ellipse(-w * 0.42, -h * 0.62, w * 0.13, h * 0.25, 0.30, 0, 6.283); c.fill();
+    c.beginPath(); c.ellipse(w * 0.42, -h * 0.62, w * 0.13, h * 0.25, -0.30, 0, 6.283); c.fill();
+    // 柔光（北极熊用不透明浅色，避免整体发虚）
+    c.fillStyle = polar ? 'rgba(255,255,255,.92)' : (mode === 'panda' ? 'rgba(255,255,255,.55)' : 'rgba(255,255,255,.35)');
+    c.beginPath(); c.ellipse(0, -h * 0.44, w * 0.24, h * 0.28, 0, 0, 6.283); c.fill();
+    c.restore();
+  }
+
+  function drawHamsterBody(c, S) {
+    c.save();
+    var w = S * 0.66, h = S * 0.54;
+    var fur = c.createLinearGradient(0, -h, 0, 0);
+    fur.addColorStop(0, '#e2b98a'); fur.addColorStop(1, '#c08b52');
+    var dark = c.createLinearGradient(0, -h, 0, 0);
+    dark.addColorStop(0, '#c79a66'); dark.addColorStop(1, '#8f6636');
+    // 后脚
+    c.fillStyle = dark;
+    c.beginPath(); c.ellipse(-w * 0.26, -h * 0.05, w * 0.17, h * 0.09, 0, 0, 6.283); c.fill();
+    c.beginPath(); c.ellipse(w * 0.26, -h * 0.05, w * 0.17, h * 0.09, 0, 0, 6.283); c.fill();
+    // 圆滚身体
+    c.fillStyle = fur;
+    c.beginPath(); c.ellipse(0, -h * 0.52, w * 0.46, h * 0.52, 0, 0, 6.283); c.fill();
+    // 白肚
+    c.fillStyle = 'rgba(255,252,244,.92)';
+    c.beginPath(); c.ellipse(0, -h * 0.42, w * 0.25, h * 0.33, 0, 0, 6.283); c.fill();
+    // 前爪
+    c.fillStyle = dark;
+    c.beginPath(); c.ellipse(-w * 0.34, -h * 0.52, w * 0.10, h * 0.14, 0.28, 0, 6.283); c.fill();
+    c.beginPath(); c.ellipse(w * 0.34, -h * 0.52, w * 0.10, h * 0.14, -0.28, 0, 6.283); c.fill();
+    c.restore();
+  }
+
+  function drawFrogBody(c, S) {
+    c.save();
+    var w = S * 0.62, h = S * 0.52;
+    var dark = c.createLinearGradient(0, -h, 0, 0);
+    dark.addColorStop(0, '#4fa94a'); dark.addColorStop(1, '#2f7431');
+    c.fillStyle = dark;
+    // 后腿
+    c.beginPath(); c.ellipse(-w * 0.40, -h * 0.30, w * 0.20, h * 0.26, 0.5, 0, 6.283); c.fill();
+    c.beginPath(); c.ellipse(w * 0.40, -h * 0.30, w * 0.20, h * 0.26, -0.5, 0, 6.283); c.fill();
+    // 脚掌
+    c.beginPath(); c.ellipse(-w * 0.52, -h * 0.05, w * 0.16, h * 0.09, 0.2, 0, 6.283); c.fill();
+    c.beginPath(); c.ellipse(w * 0.52, -h * 0.05, w * 0.16, h * 0.09, -0.2, 0, 6.283); c.fill();
+    // 身体
+    var g = c.createLinearGradient(0, -h, 0, 0);
+    g.addColorStop(0, '#7fd06a'); g.addColorStop(1, '#3d8c3c');
+    c.fillStyle = g;
+    c.beginPath(); c.ellipse(0, -h * 0.48, w * 0.40, h * 0.48, 0, 0, 6.283); c.fill();
+    // 肚皮
+    c.fillStyle = 'rgba(240,255,220,.55)';
+    c.beginPath(); c.ellipse(0, -h * 0.36, w * 0.24, h * 0.26, 0, 0, 6.283); c.fill();
+    // 前脚
+    c.fillStyle = dark;
+    c.beginPath(); c.ellipse(-w * 0.26, -h * 0.08, w * 0.10, h * 0.07, 0, 0, 6.283); c.fill();
+    c.beginPath(); c.ellipse(w * 0.26, -h * 0.08, w * 0.10, h * 0.07, 0, 0, 6.283); c.fill();
+    c.restore();
+  }
+
+  function drawItem(it) {
+    if (it.deco) {
+      var s = it.base * (0.5 + it.layer * 0.95) * (it.scale || 1);
+      var y = it.fore ? H + s * 0.44 : groundY(it.layer);
+      if (zone.kind === 'water') y = it.fore ? H + s * 0.44 : sandTop(it.x) + 6;
+      ctx.save();
+      ctx.globalAlpha = it.alpha || 0.95;
+      ctx.font = s.toFixed(1) + 'px ' + EMO;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      var sway = Math.sin(time * 0.9 + it.sway) * (zone.kind === 'water' ? 3 : 1.2);
+      ctx.fillText(it.e, it.x + sway, y);
+      ctx.restore();
+      return;
+    }
+
+    var a = it;
+    var sz = a.size;
+    var pop = a.react > 0 ? 1 + Math.sin((a.react / 0.45) * Math.PI) * 0.24 : 1;
+
+    // 影子
+    if (a.act === 'walk' || a.act === 'hop' || a.act === 'crawl' || (a.act === 'bottom')) {
+      var gy = a.baseY + sz * 0.42;
+      if (zone.kind === 'water') gy = a.baseY + sz * 0.4;
+      ctx.save();
+      ctx.globalAlpha = 0.10;
+      ctx.fillStyle = '#000';
+      ctx.beginPath();
+      ctx.ellipse(a.x, gy, sz * 0.44, sz * 0.12, 0, 0, 6.283);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    var flip = (a.act === 'walk' || a.act === 'hop' || a.act === 'swim' || a.act === 'big' ||
+      a.act === 'crawl' || a.act === 'fly' || a.act === 'flutter') && ((a.dir > 0) !== !!a.fl);
+
+    ctx.save();
+    ctx.translate(a.x, a.y + (a.react > 0 ? -Math.sin((a.react / 0.45) * Math.PI) * 6 : 0));
+    if (flip) ctx.scale(-1, 1);
+    var rot = (a.rot || 0) * Math.PI / 180;
+    // 横躺的动物（蜥蜴、鳄鱼、昆虫等）绕身体中心转 90°，变成俯视横向身姿
+    if (rot) ctx.translate(0, -sz * 0.45);
+    if (rot) ctx.rotate(rot);
+    var grounded = !rot && (a.act === 'walk' || a.act === 'hop' || a.act === 'crawl' || a.act === 'bottom');
+    ctx.textAlign = 'center';
+    ctx.textBaseline = grounded ? 'bottom' : 'middle';
+
+    if (a.mix) {
+      // 拼接兽：先画身体，再把头盖在原来的头上
+      var bs = sz * pop;
+      if (a.f) ctx.filter = a.f;
+      if (a.mix.b === 'PANDA') drawBearBody(ctx, bs, 'panda');
+      else if (a.mix.b === 'POLAR') drawBearBody(ctx, bs, 'polar');
+      else if (a.mix.b === 'KOALA') drawBearBody(ctx, bs, 'koala');
+      else if (a.mix.b === 'FROG') drawFrogBody(ctx, bs);
+      else if (a.mix.b === 'HAMSTER') drawHamsterBody(ctx, bs);
+      else {
+        ctx.textBaseline = 'bottom';
+        ctx.font = bs.toFixed(1) + 'px ' + EMO;
+        ctx.fillText(a.mix.b, 0, 0);
+      }
+      // 画身体时留下的半透明描边色会让 emoji 变淡，画头之前必须复位
+      ctx.fillStyle = '#000';
+      ctx.globalAlpha = 1;
+      ctx.font = (bs * a.mix.s).toFixed(1) + 'px ' + EMO;
+      ctx.textBaseline = 'middle';
+      ctx.fillText(a.e, a.mix.x * bs, a.mix.y * bs);
+      if (a.f) ctx.filter = 'none';
+    } else {
+      if (a.f) ctx.filter = a.f;
+      ctx.font = (sz * pop).toFixed(1) + 'px ' + EMO;
+      ctx.fillText(a.e, 0, 0);
+      if (a.f) ctx.filter = 'none';
+    }
+    ctx.restore();
+
+    if (sel === a) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(150,235,255,' + (0.35 + Math.sin(time * 3) * 0.18) + ')';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(a.x, a.y - sz * 0.15, sz * 0.72, 0, 6.283);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function drawEffects() {
+    for (var i = puffs.length - 1; i >= 0; i--) {
+      var p = puffs[i];
+      p.x += p.vx * 0.016; p.y += p.vy * 0.016; p.life -= 0.016;
+      if (p.life <= 0) { puffs.splice(i, 1); continue; }
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, p.life * 1.4);
+      ctx.strokeStyle = 'rgba(220,250,255,.75)';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, 6.283);
+      ctx.stroke();
+      ctx.restore();
+    }
+    for (var j = hearts.length - 1; j >= 0; j--) {
+      var h = hearts[j];
+      h.x += h.vx * 0.016; h.y += h.vy * 0.016; h.life -= 0.016;
+      if (h.life <= 0) { hearts.splice(j, 1); continue; }
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, h.life);
+      ctx.font = h.size + 'px ' + EMO;
+      ctx.textAlign = 'center';
+      ctx.fillText('💗', h.x, h.y);
+      ctx.restore();
+    }
+  }
+
+  function drawMotes(dt) {
+    for (var i = 0; i < motes.length; i++) {
+      var m = motes[i];
+      m.x += m.vx * dt; m.y += m.vy * dt;
+      if (m.y < -10) { m.y = H + 10; m.x = Math.random() * W; }
+      if (m.x < -10) m.x = W + 10;
+      if (m.x > W + 10) m.x = -10;
+      ctx.save();
+      ctx.globalAlpha = m.a;
+      ctx.fillStyle = zone.kind === 'water' ? '#cdf6ff' : '#ffffff';
+      ctx.beginPath();
+      ctx.arc(m.x, m.y, m.r, 0, 6.283);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function draw(dt) {
+    ctx.clearRect(0, 0, W, H);
+    drawSky();
+    if (zone.kind === 'water') drawWaterBase(); else drawLandBase();
+    drawMotes(dt);
+    for (var i = 0; i < items.length; i++) drawItem(items[i]);
+    drawEffects();
+
+    // 暗角
+    var vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.42, W / 2, H / 2, Math.max(W, H) * 0.78);
+    vg.addColorStop(0, 'rgba(0,0,0,0)');
+    vg.addColorStop(1, 'rgba(0,0,0,.42)');
+    ctx.fillStyle = vg;
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  /* ================= 卡片 ================= */
+  var cardEl = document.getElementById('card');
+
+  function openCard(a) {
+    sel = a;
+    var actName = {
+      walk: '散步', hop: '跳跃', fly: '飞行', flutter: '飞舞',
+      swim: '游动', big: '遨游', float: '漂浮', crawl: '爬行', bottom: '静卧'
+    }[a.act] || '活动';
+    cardEl.innerHTML =
+      '<div class="c-top"><span class="c-e"' + (a.f ? ' style="filter:' + a.f + '"' : '') + '>' + a.e + '</span>' +
+      '<div><div class="c-n">' + a.n + '</div>' +
+      '<div class="c-t">' + zone.n + ' · ' + actName + '</div></div>' +
+      '<button class="c-x" id="cClose">✕</button></div>' +
+      '<div class="c-d">' + a.d + '</div>';
+    cardEl.classList.add('on');
+    document.getElementById('cClose').onclick = closeCard;
+  }
+  function closeCard() {
+    cardEl.classList.remove('on');
+    sel = null;
+  }
+
+  /* ================= 交互 ================= */
+  cv.addEventListener('click', function (e) {
+    var r = cv.getBoundingClientRect();
+    var mx = e.clientX - r.left, my = e.clientY - r.top;
+    var hit = null, bd = 1e9;
+    for (var i = 0; i < animals.length; i++) {
+      var a = animals[i];
+      var d = Math.hypot(a.x - mx, (a.y - a.size * 0.3) - my);
+      if (d < a.size * 0.62 + 8 && d < bd) { bd = d; hit = a; }
+    }
+    if (!hit) { closeCard(); return; }
+
+    hit.react = 0.45;
+    for (var k = 0; k < 5; k++) {
+      puffs.push({
+        x: hit.x + rnd(-6, 6), y: hit.y - hit.size * 0.2, r: rnd(1.6, 4),
+        vx: rnd(-14, 14), vy: rnd(-34, -14), life: rnd(0.7, 1.3)
+      });
+    }
+    hearts.push({ x: hit.x, y: hit.y - hit.size * 0.6, vx: rnd(-6, 6), vy: -26, life: 1, size: 14 + hit.size * 0.25 });
+    openCard(hit);
+  });
+
+  cv.addEventListener('mousemove', function (e) {
+    var r = cv.getBoundingClientRect();
+    var mx = e.clientX - r.left, my = e.clientY - r.top;
+    for (var i = 0; i < animals.length; i++) {
+      var a = animals[i];
+      if (Math.hypot(a.x - mx, (a.y - a.size * 0.3) - my) < a.size * 0.62 + 8) {
+        cv.style.cursor = 'pointer'; return;
+      }
+    }
+    cv.style.cursor = 'default';
+  });
+
+  window.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowRight') switchZone(zoneIdx + 1);
+    else if (e.key === 'ArrowLeft') switchZone(zoneIdx - 1);
+    else if (e.key === 'Escape') closeCard();
+  });
+
+  /* ================= 标签 ================= */
+  var tabsEl = document.getElementById('tabs');
+  ZONES.forEach(function (z, i) {
+    var b = document.createElement('button');
+    b.className = 'tab' + (i === 0 ? ' on' : '');
+    b.innerHTML = '<span class="e">' + z.icon + '</span>' + z.n;
+    b.onclick = function () { switchZone(i); };
+    tabsEl.appendChild(b);
+  });
+
+  function switchZone(i) {
+    zoneIdx = (i + ZONES.length) % ZONES.length;
+    var btns = tabsEl.querySelectorAll('.tab');
+    for (var k = 0; k < btns.length; k++) btns[k].classList.toggle('on', k === zoneIdx);
+    btns[zoneIdx].scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+    buildScene();
+  }
+
+  /* ================= 主循环 ================= */
+  var last = 0;
+  function loop(ts) {
+    if (!last) last = ts;
+    var dt = Math.min((ts - last) / 1000, 0.05);
+    last = ts;
+    var bw = cv.parentElement.clientWidth, bh = cv.parentElement.clientHeight;
+    if (Math.abs(bw - W) > 2 || Math.abs(bh - H) > 2) { resize(); return requestAnimationFrame(loop); }
+    time += dt;
+    for (var i = 0; i < animals.length; i++) updateAnimal(animals[i], dt);
+    draw(dt);
+    requestAnimationFrame(loop);
+  }
+
+  window.addEventListener('resize', function () {
+    clearTimeout(window.__rz);
+    window.__rz = setTimeout(resize, 140);
+  });
+
+  resize();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
